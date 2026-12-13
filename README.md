@@ -10,7 +10,7 @@ Subtask of Task 2: Build centre setup and the resource map. Team NextGen, Dream 
 
 ## How to run
 Open `index.html` in any browser (phone or laptop). No build step or internet connection is needed.
-Live demo (GitHub Pages): ADD-YOUR-PAGES-LINK-HERE
+Live demo (GitHub Pages): https://bushiii17.github.io/asip/
 
 ## What to check
 | Requirement | Where to see it |
