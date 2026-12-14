@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Task 2 Prototype — Centre Setup &amp; Resource Map (Simulated)</title>
+
+  <!-- Leaflet Web Map Library (falls back automatically to Schematic Map if offline or file://) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #d8e0ea;
+      --text: #16202a;
+      --muted: #526173;
+      --primary: #0f62fe;
+      --primary-dark: #0043ce;
+      --primary-soft: #edf4ff;
+      --teal: #0e7490;
+      --warn-bg: #fff8e1;
+      --warn-border: #f59e0b;
+      --warn-text: #78350f;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 15px;
+      padding-bottom: 28px;
+    }
+
+    /* Persistent Simulated Warning Banner */
+    .sim-banner {
+      background: var(--warn-bg);
+      border-bottom: 2px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+
+    .layout-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 820px) {
+      .layout-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .form-group { margin-bottom: 12px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .helper-text {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea { min-height: 74px; resize: vertical; }
+
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--primary);
+      border-color: var(--primary);
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .btn-sm { min-height: 38px; padding: 6px 11px; font-size: 13px; }
+    .btn-block { width: 100%; }
+
+    /* Labelled Filter Chips (Large Touch Targets for Modest Phones) */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .filter-btn {
+      min-height: 40px;
+      padding: 7px 13px;
+      font-size: 13px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .badge-sim {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid #fcd34d;
+    }
+
+    .badge-type {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+
+    .badge-inside {
+      background: var(--success-soft);
+      color: var(--success);
+      border: 1px solid #86efac;
+    }
+
+    .badge-outside {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+    }
+
+    /* Map Container & Legend */
+    .map-box {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #eef4f8;
+    }
+
+    #leafletMap {
+      width: 100%;
+      height: 310px;
+      z-index: 1;
+    }
+
+    #schematicMap {
+      width: 100%;
+      height: auto;
+      display: block;
+      touch-action: manipulation;
+    }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+
+    /* Readable Detail View & List Cards */
+    .detail-box {
+      border: 2px solid var(--primary);
+      border-radius: 12px;
+      padding: 13px;
+      background: var(--primary-soft);
+      margin-top: 12px;
+    }
+
+    .detail-row {
+      font-size: 13.5px;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+
+    .resource-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface-alt);
+    }
+
+    .resource-card-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .notice-warn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Persistent Simulated Prototype Banner -->
+  <div class="sim-banner">
+    SIMULATED SAMPLE PROTOTYPE (Task 2) — Not real Dream a Dream data. Use placeholder contact details only.
+  </div>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <div class="brand-title">
+          Centre Setup &amp; Resource Map
+          <span class="badge badge-sim">SIMULATED SAMPLE</span>
+        </div>
+        <div class="brand-sub" id="headerSummary">
+          [SIMULATED] Sample Thriving Centre • Radius: 9.0 km
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btnMapMode" class="btn-secondary btn-sm" onclick="toggleMapMode()">
+          Map: Schematic (Offline-Safe)
+        </button>
+        <button type="button" class="btn-secondary btn-sm" onclick="resetTask2SampleData()">
+          Reset Sample Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="layout-grid">
+
+      <!-- LEFT COLUMN: INTERACTIVE MAP, TYPE FILTERS & READABLE DETAIL VIEW -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Resource Map (<span id="visibleCountLabel">0</span> Shown)</h2>
+            <span class="badge badge-sim">UNVERIFIED SAMPLE DATA</span>
+          </div>
+
+          <div id="mapNotice" class="helper-text" style="margin-bottom:8px;">
+            Tap any numbered pin to open its full readable details below. Switch between Schematic Map and OpenStreetMap anytime.
+          </div>
+
+          <!-- Labelled Type Filters + Easy Type Extension -->
+          <div class="form-group">
+            <label>Filter Map by Resource Type:</label>
+            <div id="typeFilterBar" class="filter-row"></div>
+            <div style="display:flex; gap:6px; margin-top:6px;">
+              <input type="text" id="newTypeInput" placeholder="Extend types (e.g. Digital Literacy)" style="min-height:40px;" />
+              <button type="button" class="btn-secondary btn-sm" onclick="addResourceType()">+ Add Type</button>
+            </div>
+          </div>
+
+          <!-- Map Display (Schematic SVG + Optional Leaflet OSM) -->
+          <div class="map-box">
+            <div id="leafletMap" class="hidden"></div>
+            <svg id="schematicMap" viewBox="0 0 400 310" aria-label="Simulated Sample Centre and Resource Map"></svg>
+            <div class="map-legend">
+              <span class="legend-item"><span class="dot" style="background:#0f62fe;"></span> Sample Centre (C)</span>
+              <span class="legend-item"><span class="dot" style="background:#0e7490;"></span> Inside Radius</span>
+              <span class="legend-item"><span class="dot" style="background:#64748b;"></span> Outside Radius</span>
+              <span id="osmAttributionNote" class="helper-text hidden" style="margin:0;">
+                Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> •
+                <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Fix map</a>
+              </span>
+            </div>
+          </div>
+
+          <!-- Readable Detail View for Selected Resource -->
+          <div id="resourceDetailView" class="detail-box">
+            <div class="card-header" style="margin-bottom:6px;">
+              <strong style="font-size:15px;">Readable Resource Detail View</strong>
+              <span class="badge badge-sim">SIMULATED</span>
+            </div>
+            <div id="detailViewContent" class="helper-text">
+              Tap any marker on the map or click <strong>View Details</strong> on a resource below to inspect all fields.
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulated Resource Directory List -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Simulated Resource List</h2>
+            <span class="badge badge-sim">PLACEHOLDER CONTACTS ONLY</span>
+          </div>
+          <div id="resourceListContainer"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: SAMPLE CENTRE SETUP & ADD SIMULATED RESOURCE FORM -->
+      <div>
+        <!-- Centre Setup Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">1. Sample Centre Setup</h2>
+            <span class="badge badge-sim">SIMULATED</span>
+          </div>
+
+          <div class="form-group">
+            <label for="centreNameInput">Sample Centre Name</label>
+            <input type="text" id="centreNameInput" />
+          </div>
+
+          <div class="form-group">
+            <label for="centreLocationInput">Sample Centre Location Label</label>
+            <input type="text" id="centreLocationInput" placeholder="e.g. Central Ward Area (Simulated)" />
+          </div>
+
+          <div class="form-group">
+            <label for="centrePresetSelect">Quick Move to Sample Area</label>
+            <select id="centrePresetSelect" onchange="moveCentreToPreset(this.value)">
+              <option value="">-- Keep Current Position --</option>
+              <option value="12.9716,77.5946,Central Zone (Simulated)">Central Zone (Simulated)</option>
+              <option value="13.0150,77.6100,North Cluster (Simulated)">North Cluster (Simulated)</option>
+              <option value="12.9300,77.6200,South-East Zone (Simulated)">South-East Zone (Simulated)</option>
+              <option value="12.9600,77.5300,West Zone (Simulated)">West Zone (Simulated)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="centreRadiusRange">
+              Service Radius (Brief Range: 8–10 km): <strong id="centreRadiusDisplay">9.0</strong> km
+            </label>
+            <input type="range" id="centreRadiusRange" min="8" max="10" step="0.5" value="9" style="width:100%; min-height:40px;" />
+            <div class="helper-text">Constrained strictly to the brief's 8–10 km range.</div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btnTapMoveCentre" class="btn-secondary btn-sm" onclick="toggleTapMode('centre')">
+              Tap Map to Move Centre
+            </button>
+            <button type="button" class="btn-primary btn-sm" onclick="saveCentreSettings()">
+              Save Centre Setup
+            </button>
+          </div>
+        </div>
+
+        <!-- Add Simulated Resource Form (Subtask: Add simulated resources & resource types) -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">2. Add Simulated Resource</h2>
+            <span class="badge badge-sim">SIMULATED ONLY</span>
+          </div>
+
+          <div class="notice-warn">
+            <strong>Placeholder Rule:</strong> Do NOT use actual organisations, real Dream a Dream data, or real phone numbers/emails. Use clearly labelled simulated names and placeholder contacts only.
+          </div>
+
+          <div class="form-group">
+            <label for="addResName">Resource Name *</label>
+            <input type="text" id="addResName" placeholder="e.g. [SIMULATED] Youth Bridge Study Room" />
+          </div>
+
+          <div class="form-group">
+            <label for="addResType">Resource Type *</label>
+            <select id="addResType"></select>
+            <div class="helper-text">Need another type? Use "+ Add Type" next to the map filters to extend this list.</div>
+          </div>
+
+          <div class="form-group">
+            <label for="addResLocation">Location (Area / Zone) *</label>
+            <input type="text" id="addResLocation" placeholder="e.g. East Sector, Block 4 (Simulated)" />
+          </div>
+
+          <div class="form-group">
+            <label>Map Placement (Relative Offset or Tap Map)</label>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button type="button" id="btnTapPlaceRes" class="btn-secondary btn-sm" onclick="toggleTapMode('resource')">
+                Tap Map to Place Pin
+              </button>
+              <span id="pickedCoordsLabel" class="helper-text" style="margin:0;">Auto-placed near centre</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="addResContact">Contact Placeholder (No Real Contact Info) *</label>
+            <input type="text" id="addResContact" value="[Contact Placeholder — Simulated Coordinator Desk]" />
+          </div>
+
+          <div class="form-group">
+            <label for="addResOffers">What They Offer Young People *</label>
+            <textarea id="addResOffers" placeholder="e.g. Homework mentoring, foundational digital skills, peer clubs"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="addResServes">Who They Serve *</label>
+            <input type="text" id="addResServes" placeholder="e.g. Young people aged 14–18 in East Sector" />
+          </div>
+
+          <button type="button" class="btn-primary btn-block" onclick="addSimulatedResource()">
+            Add Simulated Resource to Map
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    /*****************************************************************
+     * TASK 2 PROTOTYPE: Centre Setup & Resource Map
+     * - Varied simulated sample records covering all brief types
+     * - Placeholder contact enforcement (blocks real phone/email)
+     * - Easy-to-extend resource types
+     * - Schematic SVG map (default offline-safe) + optional OSM Leaflet
+     *****************************************************************/
+
+    const STORAGE_KEY = "Task2CentreResourcePrototype_v1";
+
+    const REQUIRED_TYPES = [
+      "Education",
+      "Life Skills",
+      "Training",
+      "Internships",
+      "Employment"
+    ];
+
+    function getDefaultSampleData() {
+      return {
+        centre: {
+          name: "[SIMULATED] Sample Thriving Centre",
+          location: "Central Zone (Simulated)",
+          lat: 12.9716,
+          lng: 77.5946,
+          radiusKm: 9.0
+        },
+        resourceTypes: [...REQUIRED_TYPES],
+        resources: [
+          {
+            id: "sim-res-1",
+            name: "[SIMULATED] Northside Bridge Learning Space",
+            type: "Education",
+            location: "Central-North Ward (Simulated)",
+            lat: 12.9920,
+            lng: 77.5880,
+            contactPlaceholder: "[Contact Placeholder — Education Desk]",
+            offers: "After-school study support, bridge literacy & exam prep",
+            serves: "Adolescents aged 10–17 in Central-North Ward",
+            simulated: true
+          },
+          {
+            id: "sim-res-2",
+            name: "[SIMULATED] Harmony Youth Life-Skills Circle",
+            type: "Life Skills",
+            location: "East Colony (Simulated)",
+            lat: 12.9780,
+            lng: 77.6380,
+            contactPlaceholder: "[Contact Placeholder — Youth Facilitator Desk]",
+            offers: "Communication workshops, confidence building & peer mentoring",
+            serves: "Young people aged 13–19 in East Colony",
+            simulated: true
+          },
+          {
+            id: "sim-res-3",
+            name: "[SIMULATED] Craft & Tech Skills Workshop",
+            type: "Training",
+            location: "South Industrial Area (Simulated)",
+            lat: 12.9280,
+            lng: 77.6120,
+            contactPlaceholder: "[Contact Placeholder — Training Coordinator]",
+            offers: "Hands-on computer basics, tailoring & electrical repair training",
+            serves: "Out-of-school youth aged 18–24",
+            simulated: true
+          },
+          {
+            id: "sim-res-4",
+            name: "[SIMULATED] Civic Youth Internship Exchange",
+            type: "Internships",
+            location: "West Commercial Block (Simulated)",
+            lat: 12.9660,
+            lng: 77.5420,
+            contactPlaceholder: "[Contact Placeholder — Apprenticeship Desk]",
+            offers: "Short-term mentored internships in retail, office admin & logistics",
+            serves: "First-time youth job seekers aged 18–22",
+            simulated: true
+          },
+          {
+            id: "sim-res-5",
+            name: "[SIMULATED] Outer Ring Career Connect",
+            type: "Employment",
+            location: "Outer South-West Zone (Simulated)",
+            lat: 12.8900,
+            lng: 77.5150,
+            contactPlaceholder: "[Contact Placeholder — Placement Helpdesk]",
+            offers: "CV clinics, interview practice & local job matching",
+            serves: "Young adults aged 18–25 across surrounding wards",
+            simulated: true
+          }
+        ]
+      };
+    }
+
+    let state = getDefaultSampleData();
+    let activeTypes = new Set(state.resourceTypes);
+    let selectedResourceId = state.resources[0].id;
+    let mapMode = "schematic"; // 'schematic' | 'osm'
+    let tapMode = null; // null | 'centre' | 'resource'
+    let pendingResCoords = null;
+    let leafletMap = null;
+    let leafletLayer = null;
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          state = JSON.parse(raw);
+          activeTypes = new Set(state.resourceTypes);
+        }
+      } catch (_) {}
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function looksLikeRealContact(text) {
+      const hasPhone = /\b\d{7,}\b|\+\d{1,3}[\s-]?\d{5,}/.test(text);
+      const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(text);
+      return hasPhone || hasEmail;
+    }
+
+    /* ---------------- CENTRE SETUP ---------------- */
+    function renderCentreControls() {
+      document.getElementById("centreNameInput").value = state.centre.name;
+      document.getElementById("centreLocationInput").value = state.centre.location;
+      document.getElementById("centreRadiusRange").value = state.centre.radiusKm;
+      document.getElementById("centreRadiusDisplay").textContent = Number(state.centre.radiusKm).toFixed(1);
+      document.getElementById("headerSummary").textContent =
+        `${state.centre.name} • ${state.centre.location} • Radius: ${Number(state.centre.radiusKm).toFixed(1)} km`;
+    }
+
+    function moveCentreToPreset(val) {
+      if (!val) return;
+      const [lat, lng, label] = val.split(",");
+      state.centre.lat = parseFloat(lat);
+      state.centre.lng = parseFloat(lng);
+      state.centre.location = label;
+      document.getElementById("centreLocationInput").value = label;
+      saveState();
+      renderAll();
+    }
+
+    function saveCentreSettings() {
+      const name = document.getElementById("centreNameInput").value.trim() || "[SIMULATED] Sample Thriving Centre";
+      const location = document.getElementById("centreLocationInput").value.trim() || "Sample Area (Simulated)";
+      const radius = Math.min(10, Math.max(8, parseFloat(document.getElementById("centreRadiusRange").value) || 9));
+
+      state.centre.name = name.toUpperCase().includes("SIMULATED") ? name : `[SIMULATED] ${name}`;
+      state.centre.location = location;
+      state.centre.radiusKm = radius;
+      saveState();
+      renderAll();
+    }
+
+    function toggleTapMode(mode) {
+      tapMode = tapMode === mode ? null : mode;
+      updateTapButtons();
+    }
+
+    function updateTapButtons() {
+      const btnC = document.getElementById("btnTapMoveCentre");
+      const btnR = document.getElementById("btnTapPlaceRes");
+      btnC.className = tapMode === "centre" ? "btn-warn btn-sm" : "btn-secondary btn-sm";
+      btnC.textContent = tapMode === "centre" ? "Tap Anywhere on Map Now..." : "Tap Map to Move Centre";
+      btnR.className = tapMode === "resource" ? "btn-warn btn-sm" : "btn-secondary btn-sm";
+      btnR.textContent = tapMode === "resource" ? "Tap Anywhere on Map Now..." : "Tap Map to Place Pin";
+    }
+
+    /* ---------------- RESOURCE TYPES & FILTERS ---------------- */
+    function renderFiltersAndTypeDropdown() {
+      const bar = document.getElementById("typeFilterBar");
+      const allActive = state.resourceTypes.every(t => activeTypes.has(t));
+
+      let html = `<button type="button" class="filter-btn ${allActive ? "active" : ""}" onclick="toggleAllTypes()">All Types</button>`;
+      html += state.resourceTypes.map(type => `
+        <button type="button" class="filter-btn ${activeTypes.has(type) ? "active" : ""}"
+          onclick="toggleTypeFilter('${escapeHtml(type).replace(/'/g, "\\'")}')">
+          ${escapeHtml(type)}
+        </button>
+      `).join("");
+      bar.innerHTML = html;
+
+      const select = document.getElementById("addResType");
+      const prev = select.value;
+      select.innerHTML = state.resourceTypes.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      if (prev && state.resourceTypes.includes(prev)) select.value = prev;
+    }
+
+    function toggleAllTypes() {
+      const allActive = state.resourceTypes.every(t => activeTypes.has(t));
+      if (allActive) activeTypes.clear();
+      else state.resourceTypes.forEach(t => activeTypes.add(t));
+      renderAll();
+    }
+
+    function toggleTypeFilter(type) {
+      if (activeTypes.has(type)) activeTypes.delete(type);
+      else activeTypes.add(type);
+      renderAll();
+    }
+
+    function addResourceType() {
+      const input = document.getElementById("newTypeInput");
+      const val = input.value.trim();
+      if (!val) return;
+      if (!state.resourceTypes.some(t => t.toLowerCase() === val.toLowerCase())) {
+        state.resourceTypes.push(val);
+        activeTypes.add(val);
+        saveState();
+      }
+      input.value = "";
+      renderAll();
+      document.getElementById("addResType").value = val;
+    }
+
+    /* ---------------- ADD SIMULATED RESOURCE FORM ---------------- */
+    function addSimulatedResource() {
+      const rawName = document.getElementById("addResName").value.trim();
+      const type = document.getElementById("addResType").value;
+      const location = document.getElementById("addResLocation").value.trim();
+      const contact = document.getElementById("addResContact").value.trim();
+      const offers = document.getElementById("addResOffers").value.trim();
+      const serves = document.getElementById("addResServes").value.trim();
+
+      if (!rawName || !location || !contact || !offers || !serves) {
+        alert("Please fill in all required resource fields.");
+        return;
+      }
+
+      if (looksLikeRealContact(contact) || looksLikeRealContact(rawName)) {
+        alert("Contact Placeholder Rule: Do not enter real phone numbers or email addresses. Use a placeholder description like '[Contact Placeholder — Youth Desk]'.");
+        return;
+      }
+
+      const name = rawName.toUpperCase().includes("SIMULATED") ? rawName : `[SIMULATED] ${rawName}`;
+      const lat = pendingResCoords ? pendingResCoords.lat : Number((state.centre.lat + (Math.random() - 0.5) * 0.06).toFixed(5));
+      const lng = pendingResCoords ? pendingResCoords.lng : Number((state.centre.lng + (Math.random() - 0.5) * 0.06).toFixed(5));
+
+      const newRes = {
+        id: "sim-res-" + Date.now(),
+        name,
+        type,
+        location,
+        lat,
+        lng,
+        contactPlaceholder: contact,
+        offers,
+        serves,
+        simulated: true
+      };
+
+      state.resources.push(newRes);
+      activeTypes.add(type);
+      selectedResourceId = newRes.id;
+      pendingResCoords = null;
+
+      document.getElementById("addResName").value = "";
+      document.getElementById("addResLocation").value = "";
+      document.getElementById("addResContact").value = "[Contact Placeholder — Simulated Coordinator Desk]";
+      document.getElementById("addResOffers").value = "";
+      document.getElementById("addResServes").value = "";
+      document.getElementById("pickedCoordsLabel").textContent = "Auto-placed near centre";
+
+      saveState();
+      renderAll();
+    }
+
+    /* ---------------- MAP RENDERING (SCHEMATIC + OPTIONAL OSM) ---------------- */
+    function toggleMapMode() {
+      if (mapMode === "schematic") {
+        if (!window.L || !navigator.onLine) {
+          alert("Web map tiles require internet access; keeping the offline-safe Schematic Map active.");
+          return;
+        }
+        mapMode = "osm";
+        document.getElementById("btnMapMode").textContent = "Map: Web Map (OSM)";
+      } else {
+        mapMode = "schematic";
+        document.getElementById("btnMapMode").textContent = "Map: Schematic (Offline-Safe)";
+      }
+      renderMap();
+    }
+
+    function renderMap() {
+      const svgEl = document.getElementById("schematicMap");
+      const leafletEl = document.getElementById("leafletMap");
+      const osmNote = document.getElementById("osmAttributionNote");
+
+      const filtered = state.resources.filter(r => activeTypes.has(r.type));
+      document.getElementById("visibleCountLabel").textContent = filtered.length;
+
+      if (mapMode === "osm" && window.L) {
+        svgEl.classList.add("hidden");
+        leafletEl.classList.remove("hidden");
+        osmNote.classList.remove("hidden");
+        renderLeafletMap(filtered);
+      } else {
+        leafletEl.classList.add("hidden");
+        osmNote.classList.add("hidden");
+        svgEl.classList.remove("hidden");
+        renderSchematicSvgMap(filtered);
+      }
+    }
+
+    function renderSchematicSvgMap(filteredResources) {
+      const svg = document.getElementById("schematicMap");
+      const cx = 200, cy = 155;
+      const scaleKmToPx = 11.5; // Fits 8-10 km radius cleanly with outer resources visible
+      const rPx = Number(state.centre.radiusKm) * scaleKmToPx;
+
+      let content = `
+        <defs>
+          <pattern id="t2Grid" width="23" height="23" patternUnits="userSpaceOnUse">
+            <path d="M 23 0 L 0 0 0 23" fill="none" stroke="#dbe6f0" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="400" height="310" fill="#eef4f8"/>
+        <rect width="400" height="310" fill="url(#t2Grid)"/>
+
+        <!-- 8-10 km Service Radius Circle -->
+        <circle cx="${cx}" cy="${cy}" r="${rPx}" fill="rgba(15, 98, 254, 0.08)" stroke="#0f62fe" stroke-width="2" stroke-dasharray="6 4"/>
+        <circle cx="${cx}" cy="${cy}" r="${4 * scaleKmToPx}" fill="none" stroke="#93c5fd" stroke-width="1" stroke-dasharray="2 3"/>
+        <text x="${cx}" y="${Math.max(14, cy - rPx - 6)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0043ce">
+          Sample Radius: ${Number(state.centre.radiusKm).toFixed(1)} km
+        </text>
+      `;
+
+      filteredResources.forEach((res, idx) => {
+        const dLatKm = (res.lat - state.centre.lat) * 111;
+        const dLngKm = (res.lng - state.centre.lng) * 111 * Math.cos(state.centre.lat * Math.PI / 180);
+        const rx = Math.max(18, Math.min(382, cx + dLngKm * scaleKmToPx));
+        const ry = Math.max(18, Math.min(288, cy - dLatKm * scaleKmToPx));
+        const dist = haversineKm(state.centre.lat, state.centre.lng, res.lat, res.lng);
+        const inside = dist <= Number(state.centre.radiusKm);
+        const isSelected = res.id === selectedResourceId;
+
+        content += `
+          <g style="cursor:pointer;" onclick="selectResource('${res.id}')">
+            ${isSelected ? `<circle cx="${rx}" cy="${ry}" r="16" fill="none" stroke="#0f62fe" stroke-width="2"/>` : ""}
+            <circle cx="${rx}" cy="${ry}" r="11.5" fill="${inside ? "#0e7490" : "#64748b"}" stroke="#ffffff" stroke-width="2"/>
+            <text x="${rx}" y="${ry + 4}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">${idx + 1}</text>
+          </g>
+        `;
+      });
+
+      // Sample Centre Marker
+      content += `
+        <g>
+          <circle cx="${cx}" cy="${cy}" r="11" fill="#0f62fe" stroke="#ffffff" stroke-width="2.5"/>
+          <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">C</text>
+        </g>
+        <text x="8" y="302" font-size="9.5" font-weight="700" fill="#475569">
+          SCHEMATIC MAP (SIMULATED) • 1 grid square ≈ 2 km
+        </text>
+      `;
+
+      svg.innerHTML = content;
+    }
+
+    function renderLeafletMap(filteredResources) {
+      const c = state.centre;
+      if (!leafletMap) {
+        leafletMap = L.map("leafletMap").setView([c.lat, c.lng], 12);
+        const tileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 19
+        }).addTo(leafletMap);
+
+        // Policy-safe fallback if OSM tiles are blocked (e.g. file:// without Referer)
+        tileLayer.on("tileerror", () => {
+          mapMode = "schematic";
+          document.getElementById("btnMapMode").textContent = "Map: Schematic (Offline-Safe)";
+          document.getElementById("mapNotice").innerHTML =
+            "Web tiles could not load here (serve via <code>http://localhost</code> or HTTPS for OpenStreetMap Referer policy). Switched to Schematic Map.";
+          renderMap();
+        });
+
+        leafletLayer = L.layerGroup().addTo(leafletMap);
+
+        leafletMap.on("click", (e) => {
+          handleMapTap(e.latlng.lat, e.latlng.lng);
+        });
+      }
+
+      setTimeout(() => leafletMap.invalidateSize(), 80);
+      leafletLayer.clearLayers();
+
+      L.circle([c.lat, c.lng], {
+        radius: Number(c.radiusKm) * 1000,
+        color: "#0f62fe",
+        fillColor: "#0f62fe",
+        fillOpacity: 0.08,
+        weight: 2
+      }).addTo(leafletLayer);
+
+      L.circleMarker([c.lat, c.lng], {
+        radius: 10,
+        fillColor: "#0f62fe",
+        color: "#ffffff",
+        weight: 2.5,
+        fillOpacity: 1
+      }).addTo(leafletLayer).bindTooltip(c.name);
+
+      filteredResources.forEach((res, idx) => {
+        const dist = haversineKm(c.lat, c.lng, res.lat, res.lng);
+        const inside = dist <= Number(c.radiusKm);
+        const marker = L.circleMarker([res.lat, res.lng], {
+          radius: 9,
+          fillColor: inside ? "#0e7490" : "#64748b",
+          color: "#ffffff",
+          weight: 2,
+          fillOpacity: 1
+        }).addTo(leafletLayer);
+        marker.on("click", () => selectResource(res.id));
+        marker.bindTooltip(`#${idx + 1} ${res.name} (${res.type})`);
+      });
+    }
+
+    function handleMapTap(lat, lng) {
+      if (!tapMode) return;
+      if (tapMode === "centre") {
+        state.centre.lat = Number(lat.toFixed(5));
+        state.centre.lng = Number(lng.toFixed(5));
+        saveState();
+      } else if (tapMode === "resource") {
+        pendingResCoords = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+        document.getElementById("pickedCoordsLabel").textContent =
+          `Pinned (${pendingResCoords.lat}, ${pendingResCoords.lng})`;
+      }
+      tapMode = null;
+      updateTapButtons();
+      renderAll();
+    }
+
+    /* ---------------- READABLE DETAIL VIEW & RESOURCE LIST ---------------- */
+    function selectResource(resId) {
+      selectedResourceId = resId;
+      renderDetailView();
+      renderMap();
+    }
+
+    function renderDetailView() {
+      const box = document.getElementById("detailViewContent");
+      const res = state.resources.find(r => r.id === selectedResourceId);
+      if (!res) {
+        box.innerHTML = `<span class="helper-text">Tap a marker on the map or a card below to inspect a simulated resource.</span>`;
+        return;
+      }
+
+      const dist = haversineKm(state.centre.lat, state.centre.lng, res.lat, res.lng).toFixed(1);
+      const inside = Number(dist) <= Number(state.centre.radiusKm);
+
+      box.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-bottom:8px;">
+          <strong style="font-size:15.5px;">${escapeHtml(res.name)}</strong>
+          <div>
+            <span class="badge badge-type">${escapeHtml(res.type)}</span>
+            <span class="badge ${inside ? "badge-inside" : "badge-outside"}">
+              ${dist} km (${inside ? "Inside" : "Outside"} ${state.centre.radiusKm} km radius)
+            </span>
+          </div>
+        </div>
+        <div class="detail-row"><strong>Location:</strong> ${escapeHtml(res.location)}</div>
+        <div class="detail-row"><strong>Contact Placeholder:</strong> ${escapeHtml(res.contactPlaceholder)}</div>
+        <div class="detail-row"><strong>What They Offer Young People:</strong> ${escapeHtml(res.offers)}</div>
+        <div class="detail-row"><strong>Who They Serve:</strong> ${escapeHtml(res.serves)}</div>
+        <div class="helper-text" style="margin-top:6px;">Record Status: Simulated sample record (not verified Dream a Dream data).</div>
+      `;
+    }
+
+    function renderResourceList() {
+      const container = document.getElementById("resourceListContainer");
+      const filtered = state.resources.filter(r => activeTypes.has(r.type));
+
+      if (!filtered.length) {
+        container.innerHTML = `<p class="helper-text">No simulated resources match the selected type filters.</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((res, idx) => {
+        const dist = haversineKm(state.centre.lat, state.centre.lng, res.lat, res.lng).toFixed(1);
+        const inside = Number(dist) <= Number(state.centre.radiusKm);
+        return `
+          <div class="resource-card">
+            <div class="resource-card-top">
+              <strong>#${idx + 1} ${escapeHtml(res.name)}</strong>
+              <div>
+                <span class="badge badge-type">${escapeHtml(res.type)}</span>
+                <span class="badge ${inside ? "badge-inside" : "badge-outside"}">${dist} km</span>
+              </div>
+            </div>
+            <div class="helper-text" style="font-size:13px; color:var(--text);">
+              <strong>Location:</strong> ${escapeHtml(res.location)}<br/>
+              <strong>Offers:</strong> ${escapeHtml(res.offers)}<br/>
+              <strong>Serves:</strong> ${escapeHtml(res.serves)}<br/>
+              <strong>Contact:</strong> ${escapeHtml(res.contactPlaceholder)}
+            </div>
+            <div style="margin-top:8px;">
+              <button type="button" class="btn-secondary btn-sm" onclick="selectResource('${res.id}')">
+                View Details on Map
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function resetTask2SampleData() {
+      if (!confirm("Reset sample centre and simulated resources back to default?")) return;
+      state = getDefaultSampleData();
+      activeTypes = new Set(state.resourceTypes);
+      selectedResourceId = state.resources[0].id;
+      saveState();
+      renderAll();
+    }
+
+    function renderAll() {
+      renderCentreControls();
+      renderFiltersAndTypeDropdown();
+      renderMap();
+      renderDetailView();
+      renderResourceList();
+    }
+
+    // Wire radius live slider & schematic SVG click-to-place
+    document.getElementById("centreRadiusRange").addEventListener("input", (e) => {
+      state.centre.radiusKm = parseFloat(e.target.value);
+      document.getElementById("centreRadiusDisplay").textContent = Number(state.centre.radiusKm).toFixed(1);
+      renderMap();
+      renderDetailView();
+      renderResourceList();
+    });
+
+    document.getElementById("schematicMap").addEventListener("click", (e) => {
+      if (!tapMode) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const xPx = ((e.clientX - rect.left) / rect.width) * 400;
+      const yPx = ((e.clientY - rect.top) / rect.height) * 310;
+      const scaleKmToPx = 11.5;
+      const dLngKm = (xPx - 200) / scaleKmToPx;
+      const dLatKm = (155 - yPx) / scaleKmToPx;
+      const newLat = state.centre.lat + (dLatKm / 111);
+      const newLng = state.centre.lng + (dLngKm / (111 * Math.cos(state.centre.lat * Math.PI / 180)));
+      handleMapTap(newLat, newLng);
+    });
+
+    loadSavedState();
+    renderAll();
+  </script>
+</body>
+</html>
