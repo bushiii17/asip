@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Task 2 Prototype — Resource Map Markers &amp; Filters (Simulated)</title>
+
+  <!-- Leaflet Web Map Library (automatically falls back to Schematic View if offline/blocked) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #d8e0ea;
+      --text: #16202a;
+      --muted: #526173;
+      --primary: #0f62fe;
+      --primary-dark: #0043ce;
+      --primary-soft: #edf4ff;
+      --warn-bg: #fff8e1;
+      --warn-border: #f59e0b;
+      --warn-text: #78350f;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 15px;
+      padding-bottom: 28px;
+    }
+
+    .sim-banner {
+      background: var(--warn-bg);
+      border-bottom: 2px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 12px; }
+
+    .layout-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 840px) {
+      .layout-grid { grid-template-columns: 1.2fr 0.8fr; align-items: start; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+    .helper-text { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea { min-height: 74px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .btn-sm { min-height: 38px; padding: 6px 11px; font-size: 13px; }
+    .btn-block { width: 100%; }
+
+    /* Filter Chips & Reset Control */
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .filter-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+
+    .filter-btn {
+      min-height: 40px;
+      padding: 7px 12px;
+      font-size: 13px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      gap: 6px;
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .type-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(0,0,0,0.2);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .badge-sim { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #fcd34d; }
+    .badge-type { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-inside { background: var(--success-soft); color: var(--success); border: 1px solid #86efac; }
+    .badge-outside { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .badge-selected { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+
+    /* Map Container & Custom Leaflet DivIcon Markers */
+    .map-box {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #eef4f8;
+    }
+
+    #leafletMap { width: 100%; height: 330px; z-index: 1; }
+    #schematicMap { width: 100%; height: auto; display: block; touch-action: manipulation; }
+
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      transition: transform 0.15s ease;
+    }
+
+    .custom-pin.selected {
+      width: 32px;
+      height: 32px;
+      font-size: 12px;
+      border: 3px solid #f59e0b;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.35);
+      transform: scale(1.08);
+    }
+
+    .centre-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #0f62fe;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(15, 98, 254, 0.45);
+    }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 9px 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      align-items: center;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* Readable Detail View & List Cards */
+    .detail-box {
+      border: 2px solid var(--primary);
+      border-radius: 12px;
+      padding: 13px;
+      background: var(--primary-soft);
+      margin-top: 12px;
+    }
+
+    .detail-row { font-size: 13.5px; margin-bottom: 5px; color: var(--text); }
+
+    .resource-card {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface-alt);
+      transition: border-color 0.15s ease;
+    }
+
+    .resource-card.selected {
+      border-color: #f59e0b;
+      background: #fffdf5;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+    }
+
+    .resource-card-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .notice-info {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      background: #ecfeff;
+      border: 1px solid #a5f3fc;
+      color: #164e63;
+    }
+
+    .notice-warn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Persistent Simulated Banner -->
+  <div class="sim-banner">
+    SIMULATED SAMPLE PROTOTYPE (Task 2 — Map Markers &amp; Filters) — Not real Dream a Dream data. Placeholder contacts only.
+  </div>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <div class="brand-title">
+          Centre Setup &amp; Resource Map
+          <span class="badge badge-sim">SIMULATED SAMPLE</span>
+        </div>
+        <div class="brand-sub" id="headerSummary">
+          [SIMULATED] Sample Thriving Centre • Radius: 9.0 km
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btnToggleMapView" class="btn-secondary btn-sm" onclick="toggleMapViewMode()">
+          Fallback View: OFF (Using Web Map)
+        </button>
+        <button type="button" class="btn-secondary btn-sm" onclick="resetTask2SampleData()">
+          Reset Sample Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="layout-grid">
+
+      <!-- LEFT COLUMN: MAP, TYPE FILTERS, RESET, ANTI-OVERLAP & DETAIL VIEW -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              Resource Map (<span id="visibleCountLabel">0</span> of <span id="totalCountLabel">0</span> shown)
+            </h2>
+            <span id="declutterBadge" class="badge badge-type hidden">Close markers auto-spaced</span>
+          </div>
+
+          <div id="mapStatusNotice" class="notice-info">
+            Markers are color-coded by type and numbered. Tap any marker to highlight it and open its details below. If internet/tiles fail, the Schematic Fallback View opens automatically.
+          </div>
+
+          <!-- Resource Type Filters + Clear Reset Button -->
+          <div class="filter-toolbar">
+            <label style="margin:0;">Filter by Resource Type:</label>
+            <button type="button" id="btnResetFilters" class="btn-warn btn-sm" onclick="resetTypeFilters()">
+              Reset Filters (Show All)
+            </button>
+          </div>
+
+          <div id="typeFilterBar" class="filter-row"></div>
+
+          <div style="display:flex; gap:6px; margin-bottom:12px;">
+            <input type="text" id="newTypeInput" placeholder="Extend type list (e.g. Digital Literacy)" style="min-height:40px;" />
+            <button type="button" class="btn-secondary btn-sm" onclick="addResourceType()">+ Add Type</button>
+          </div>
+
+          <!-- Interactive Web Map + Offline Schematic Fallback -->
+          <div class="map-box">
+            <div id="leafletMap"></div>
+            <svg id="schematicMap" class="hidden" viewBox="0 0 400 310" aria-label="Fallback Schematic Map of Sample Centre and Resources"></svg>
+
+            <div class="map-legend">
+              <span class="legend-item"><span class="type-dot" style="background:#0f62fe;"></span> Sample Centre (C)</span>
+              <span id="dynamicTypeLegend" style="display:inline-flex; flex-wrap:wrap; gap:10px;"></span>
+              <span class="legend-item"><span class="type-dot" style="background:#f59e0b; border:2px solid #92400e;"></span> Selected</span>
+              <span id="osmAttributionNote" class="helper-text" style="margin:0;">
+                Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> •
+                <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Fix map</a>
+              </span>
+            </div>
+          </div>
+
+          <!-- Readable Detail View for Selected Resource -->
+          <div id="resourceDetailView" class="detail-box">
+            <div class="card-header" style="margin-bottom:6px;">
+              <strong style="font-size:15px;">Selected Resource Detail View</strong>
+              <span class="badge badge-sim">SIMULATED</span>
+            </div>
+            <div id="detailViewContent" class="helper-text">
+              Tap any marker on the map or click <strong>Select &amp; View Details</strong> on a resource card below.
+            </div>
+          </div>
+        </div>
+
+        <!-- Filtered Simulated Resource Directory -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Visible Resources (<span id="listCountLabel">0</span>)</h2>
+            <span class="badge badge-sim">PLACEHOLDER CONTACTS ONLY</span>
+          </div>
+          <div id="resourceListContainer"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: SAMPLE CENTRE SETUP & ADD RESOURCE FORM -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">1. Sample Centre Setup</h2>
+            <span class="badge badge-sim">SIMULATED</span>
+          </div>
+
+          <div class="form-group">
+            <label for="centreNameInput">Sample Centre Name</label>
+            <input type="text" id="centreNameInput" />
+          </div>
+
+          <div class="form-group">
+            <label for="centreLocationInput">Sample Centre Location Label</label>
+            <input type="text" id="centreLocationInput" />
+          </div>
+
+          <div class="form-group">
+            <label for="centrePresetSelect">Move Sample Centre to Area</label>
+            <select id="centrePresetSelect" onchange="moveCentreToPreset(this.value)">
+              <option value="">-- Keep Current Position --</option>
+              <option value="12.9716,77.5946,Central Zone (Simulated)">Central Zone (Simulated)</option>
+              <option value="13.0150,77.6100,North Cluster (Simulated)">North Cluster (Simulated)</option>
+              <option value="12.9300,77.6200,South-East Zone (Simulated)">South-East Zone (Simulated)</option>
+              <option value="12.9600,77.5300,West Zone (Simulated)">West Zone (Simulated)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="centreRadiusRange">
+              Service Radius (8–10 km): <strong id="centreRadiusDisplay">9.0</strong> km
+            </label>
+            <input type="range" id="centreRadiusRange" min="8" max="10" step="0.5" value="9" style="width:100%; min-height:40px;" />
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btnTapMoveCentre" class="btn-secondary btn-sm" onclick="toggleTapMode('centre')">
+              Tap Map to Move Centre
+            </button>
+            <button type="button" class="btn-primary btn-sm" onclick="saveCentreSettings()">
+              Save Centre Setup
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">2. Add Simulated Resource</h2>
+            <span class="badge badge-sim">SIMULATED ONLY</span>
+          </div>
+
+          <div class="notice-warn">
+            <strong>Placeholder Rule:</strong> Use clearly labelled simulated names and placeholder contacts only (no real organisations, phone numbers, or emails).
+          </div>
+
+          <div class="form-group">
+            <label for="addResName">Resource Name *</label>
+            <input type="text" id="addResName" placeholder="e.g. [SIMULATED] Youth Bridge Study Room" />
+          </div>
+
+          <div class="form-group">
+            <label for="addResType">Resource Type *</label>
+            <select id="addResType"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="addResLocation">Location (Area / Zone) *</label>
+            <input type="text" id="addResLocation" placeholder="e.g. East Sector, Block 4 (Simulated)" />
+          </div>
+
+          <div class="form-group">
+            <label>Map Marker Placement</label>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button type="button" id="btnTapPlaceRes" class="btn-secondary btn-sm" onclick="toggleTapMode('resource')">
+                Tap Map to Place Marker
+              </button>
+              <span id="pickedCoordsLabel" class="helper-text" style="margin:0;">Auto-placed near centre</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="addResContact">Contact Placeholder *</label>
+            <input type="text" id="addResContact" value="[Contact Placeholder — Simulated Coordinator Desk]" />
+          </div>
+
+          <div class="form-group">
+            <label for="addResOffers">What They Offer Young People *</label>
+            <textarea id="addResOffers" placeholder="e.g. Homework mentoring, foundational digital skills, peer clubs"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="addResServes">Who They Serve *</label>
+            <input type="text" id="addResServes" placeholder="e.g. Young people aged 14–18" />
+          </div>
+
+          <button type="button" class="btn-primary btn-block" onclick="addSimulatedResource()">
+            Add Simulated Resource to Map
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    /*****************************************************************
+     * TASK 2 — SUBTASK: Build resource map markers and filters
+     * - Distinct type-colored numbered map markers + selection halo
+     * - Filter by resource type + explicit "Reset Filters" button
+     * - Automatic + manual Fallback Schematic View when offline/blocked
+     * - Pixel-distance decluttering with leader lines for close markers
+     *****************************************************************/
+
+    const STORAGE_KEY = "Task2MapMarkersFilters_v1";
+
+    const REQUIRED_TYPES = [
+      "Education",
+      "Life Skills",
+      "Training",
+      "Internships",
+      "Employment"
+    ];
+
+    const TYPE_PALETTE = [
+      "#0e7490", // Education (Teal)
+      "#7c3aed", // Life Skills (Violet)
+      "#059669", // Training (Emerald)
+      "#db2777", // Internships (Pink/Magenta)
+      "#ea580c", // Employment (Orange)
+      "#0284c7", // Custom 1
+      "#4f46e5"  // Custom 2
+    ];
+
+    function getTypeColor(type) {
+      const idx = state.resourceTypes.indexOf(type);
+      return TYPE_PALETTE[(idx >= 0 ? idx : 0) % TYPE_PALETTE.length];
+    }
+
+    function getDefaultSampleData() {
+      return {
+        centre: {
+          name: "[SIMULATED] Sample Thriving Centre",
+          location: "Central Zone (Simulated)",
+          lat: 12.9716,
+          lng: 77.5946,
+          radiusKm: 9.0
+        },
+        resourceTypes: [...REQUIRED_TYPES],
+        // Includes two close markers in Central-North Ward (~180m apart) to demonstrate anti-overlap decluttering
+        resources: [
+          {
+            id: "sim-res-1",
+            name: "[SIMULATED] Northside Bridge Learning Space",
+            type: "Education",
+            location: "Central-North Ward (Simulated)",
+            lat: 12.9920,
+            lng: 77.5880,
+            contactPlaceholder: "[Contact Placeholder — Education Desk]",
+            offers: "After-school study support, bridge literacy & exam prep",
+            serves: "Adolescents aged 10–17 in Central-North Ward",
+            simulated: true
+          },
+          {
+            id: "sim-res-2",
+            name: "[SIMULATED] Central-North Peer Mentoring Corner",
+            type: "Life Skills",
+            location: "Central-North Ward (Simulated — Close to #1)",
+            lat: 12.9932,
+            lng: 77.5890,
+            contactPlaceholder: "[Contact Placeholder — Mentoring Desk]",
+            offers: "Confidence workshops, communication skills & peer circles",
+            serves: "Young people aged 13–19 in Central-North Ward",
+            simulated: true
+          },
+          {
+            id: "sim-res-3",
+            name: "[SIMULATED] Harmony Youth Life-Skills Hub",
+            type: "Life Skills",
+            location: "East Colony (Simulated)",
+            lat: 12.9780,
+            lng: 77.6380,
+            contactPlaceholder: "[Contact Placeholder — Youth Facilitator Desk]",
+            offers: "Life-skills sessions, decision-making & emotional wellbeing clubs",
+            serves: "Young people aged 14–20 in East Colony",
+            simulated: true
+          },
+          {
+            id: "sim-res-4",
+            name: "[SIMULATED] Craft & Tech Skills Workshop",
+            type: "Training",
+            location: "South Industrial Area (Simulated)",
+            lat: 12.9280,
+            lng: 77.6120,
+            contactPlaceholder: "[Contact Placeholder — Training Coordinator]",
+            offers: "Hands-on computer basics, tailoring & electrical repair training",
+            serves: "Out-of-school youth aged 18–24",
+            simulated: true
+          },
+          {
+            id: "sim-res-5",
+            name: "[SIMULATED] Civic Youth Internship Exchange",
+            type: "Internships",
+            location: "West Commercial Block (Simulated)",
+            lat: 12.9660,
+            lng: 77.5420,
+            contactPlaceholder: "[Contact Placeholder — Apprenticeship Desk]",
+            offers: "Short-term mentored internships in retail, office admin & logistics",
+            serves: "First-time youth job seekers aged 18–22",
+            simulated: true
+          },
+          {
+            id: "sim-res-6",
+            name: "[SIMULATED] Outer Ring Career Connect",
+            type: "Employment",
+            location: "Outer South-West Zone (Simulated)",
+            lat: 12.8900,
+            lng: 77.5150,
+            contactPlaceholder: "[Contact Placeholder — Placement Helpdesk]",
+            offers: "CV clinics, interview practice & local job matching",
+            serves: "Young adults aged 18–25 across surrounding wards",
+            simulated: true
+          }
+        ]
+      };
+    }
+
+    let state = getDefaultSampleData();
+    let activeTypes = new Set(state.resourceTypes);
+    let selectedResourceId = state.resources[0].id;
+    let useFallbackView = !window.L || !navigator.onLine;
+    let tapMode = null; // null | 'centre' | 'resource'
+    let pendingResCoords = null;
+    let leafletMap = null;
+    let leafletLayer = null;
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          state = JSON.parse(raw);
+          activeTypes = new Set(state.resourceTypes);
+        }
+      } catch (_) {}
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function looksLikeRealContact(text) {
+      const hasPhone = /\b\d{7,}\b|\+\d{1,3}[\s-]?\d{5,}/.test(text);
+      const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(text);
+      return hasPhone || hasEmail;
+    }
+
+    /* ---------------- CENTRE SETUP ---------------- */
+    function renderCentreControls() {
+      document.getElementById("centreNameInput").value = state.centre.name;
+      document.getElementById("centreLocationInput").value = state.centre.location;
+      document.getElementById("centreRadiusRange").value = state.centre.radiusKm;
+      document.getElementById("centreRadiusDisplay").textContent = Number(state.centre.radiusKm).toFixed(1);
+      document.getElementById("headerSummary").textContent =
+        `${state.centre.name} • ${state.centre.location} • Radius: ${Number(state.centre.radiusKm).toFixed(1)} km`;
+    }
+
+    function moveCentreToPreset(val) {
+      if (!val) return;
+      const [lat, lng, label] = val.split(",");
+      state.centre.lat = parseFloat(lat);
+      state.centre.lng = parseFloat(lng);
+      state.centre.location = label;
+      document.getElementById("centreLocationInput").value = label;
+      saveState();
+      if (leafletMap) leafletMap.setView([state.centre.lat, state.centre.lng], 12);
+      renderAll();
+    }
+
+    function saveCentreSettings() {
+      const name = document.getElementById("centreNameInput").value.trim() || "[SIMULATED] Sample Thriving Centre";
+      const location = document.getElementById("centreLocationInput").value.trim() || "Sample Area (Simulated)";
+      const radius = Math.min(10, Math.max(8, parseFloat(document.getElementById("centreRadiusRange").value) || 9));
+
+      state.centre.name = name.toUpperCase().includes("SIMULATED") ? name : `[SIMULATED] ${name}`;
+      state.centre.location = location;
+      state.centre.radiusKm = radius;
+      saveState();
+      renderAll();
+    }
+
+    function toggleTapMode(mode) {
+      tapMode = tapMode === mode ? null : mode;
+      updateTapButtons();
+    }
+
+    function updateTapButtons() {
+      const btnC = document.getElementById("btnTapMoveCentre");
+      const btnR = document.getElementById("btnTapPlaceRes");
+      btnC.className = tapMode === "centre" ? "btn-warn btn-sm" : "btn-secondary btn-sm";
+      btnC.textContent = tapMode === "centre" ? "Tap Map Now..." : "Tap Map to Move Centre";
+      btnR.className = tapMode === "resource" ? "btn-warn btn-sm" : "btn-secondary btn-sm";
+      btnR.textContent = tapMode === "resource" ? "Tap Map Now..." : "Tap Map to Place Marker";
+    }
+
+    /* ---------------- TYPE FILTERS, RESET & EXTENDABLE TYPES ---------------- */
+    function renderFiltersAndLegend() {
+      const bar = document.getElementById("typeFilterBar");
+      const isFiltered = activeTypes.size < state.resourceTypes.length;
+
+      bar.innerHTML = state.resourceTypes.map(type => {
+        const active = activeTypes.has(type);
+        const color = getTypeColor(type);
+        const count = state.resources.filter(r => r.type === type).length;
+        return `
+          <button type="button" class="filter-btn ${active ? "active" : ""}"
+            onclick="toggleTypeFilter('${escapeHtml(type).replace(/'/g, "\\'")}')">
+            <span class="type-dot" style="background:${color};"></span>
+            <span>${escapeHtml(type)} (${count})</span>
+          </button>
+        `;
+      }).join("");
+
+      const resetBtn = document.getElementById("btnResetFilters");
+      resetBtn.disabled = !isFiltered;
+      resetBtn.style.opacity = isFiltered ? "1" : "0.55";
+
+      // Update legend
+      document.getElementById("dynamicTypeLegend").innerHTML = state.resourceTypes.map(t => `
+        <span class="legend-item">
+          <span class="type-dot" style="background:${getTypeColor(t)};"></span> ${escapeHtml(t)}
+        </span>
+      `).join("");
+
+      // Update dropdown in Add Resource form
+      const select = document.getElementById("addResType");
+      const prev = select.value;
+      select.innerHTML = state.resourceTypes.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      if (prev && state.resourceTypes.includes(prev)) select.value = prev;
+    }
+
+    function toggleTypeFilter(type) {
+      if (activeTypes.has(type)) activeTypes.delete(type);
+      else activeTypes.add(type);
+      renderAll();
+    }
+
+    function resetTypeFilters() {
+      activeTypes = new Set(state.resourceTypes);
+      renderAll();
+    }
+
+    function addResourceType() {
+      const input = document.getElementById("newTypeInput");
+      const val = input.value.trim();
+      if (!val) return;
+      if (!state.resourceTypes.some(t => t.toLowerCase() === val.toLowerCase())) {
+        state.resourceTypes.push(val);
+        activeTypes.add(val);
+        saveState();
+      }
+      input.value = "";
+      renderAll();
+      document.getElementById("addResType").value = val;
+    }
+
+    /* ---------------- ADD RESOURCE ---------------- */
+    function addSimulatedResource() {
+      const rawName = document.getElementById("addResName").value.trim();
+      const type = document.getElementById("addResType").value;
+      const location = document.getElementById("addResLocation").value.trim();
+      const contact = document.getElementById("addResContact").value.trim();
+      const offers = document.getElementById("addResOffers").value.trim();
+      const serves = document.getElementById("addResServes").value.trim();
+
+      if (!rawName || !location || !contact || !offers || !serves) {
+        alert("Please fill in all required resource fields.");
+        return;
+      }
+
+      if (looksLikeRealContact(contact) || looksLikeRealContact(rawName)) {
+        alert("Contact Placeholder Rule: Do not enter real phone numbers or email addresses.");
+        return;
+      }
+
+      const name = rawName.toUpperCase().includes("SIMULATED") ? rawName : `[SIMULATED] ${rawName}`;
+      const lat = pendingResCoords ? pendingResCoords.lat : Number((state.centre.lat + (Math.random() - 0.5) * 0.05).toFixed(5));
+      const lng = pendingResCoords ? pendingResCoords.lng : Number((state.centre.lng + (Math.random() - 0.5) * 0.05).toFixed(5));
+
+      const newRes = {
+        id: "sim-res-" + Date.now(),
+        name,
+        type,
+        location,
+        lat,
+        lng,
+        contactPlaceholder: contact,
+        offers,
+        serves,
+        simulated: true
+      };
+
+      state.resources.push(newRes);
+      activeTypes.add(type);
+      selectedResourceId = newRes.id;
+      pendingResCoords = null;
+
+      document.getElementById("addResName").value = "";
+      document.getElementById("addResLocation").value = "";
+      document.getElementById("addResContact").value = "[Contact Placeholder — Simulated Coordinator Desk]";
+      document.getElementById("addResOffers").value = "";
+      document.getElementById("addResServes").value = "";
+      document.getElementById("pickedCoordsLabel").textContent = "Auto-placed near centre";
+
+      saveState();
+      renderAll();
+    }
+
+    /* ---------------- ANTI-OVERLAP DECLUTTERING FOR CLOSE MARKERS ---------------- */
+    // Groups markers within `minPx` pixels and fans them radially around their shared anchor
+    function declutterScreenPoints(itemsWithPx, minPx = 28) {
+      const clusters = [];
+      itemsWithPx.forEach(item => {
+        let found = null;
+        for (const cl of clusters) {
+          const dx = item.x - cl.anchorX;
+          const dy = item.y - cl.anchorY;
+          if (Math.hypot(dx, dy) < minPx) {
+            found = cl;
+            break;
+          }
+        }
+        if (found) {
+          found.items.push(item);
+        } else {
+          clusters.push({ anchorX: item.x, anchorY: item.y, items: [item] });
+        }
+      });
+
+      let anyDecluttered = false;
+      const positioned = [];
+
+      clusters.forEach(cl => {
+        const n = cl.items.length;
+        if (n === 1) {
+          positioned.push({
+            ...cl.items[0],
+            drawX: cl.items[0].x,
+            drawY: cl.items[0].y,
+            anchorX: cl.items[0].x,
+            anchorY: cl.items[0].y,
+            decluttered: false
+          });
+        } else {
+          anyDecluttered = true;
+          const spreadRadius = Math.max(22, n * 6.5);
+          cl.items.forEach((item, idx) => {
+            const angle = (2 * Math.PI * idx) / n - Math.PI / 2;
+            positioned.push({
+              ...item,
+              drawX: cl.anchorX + spreadRadius * Math.cos(angle),
+              drawY: cl.anchorY + spreadRadius * Math.sin(angle),
+              anchorX: cl.anchorX,
+              anchorY: cl.anchorY,
+              decluttered: true
+            });
+          });
+        }
+      });
+
+      return { positioned, anyDecluttered };
+    }
+
+    /* ---------------- MAP RENDERING (WEB MAP + FALLBACK VIEW) ---------------- */
+    function toggleMapViewMode() {
+      if (useFallbackView) {
+        if (!window.L || !navigator.onLine) {
+          alert("Network/Web Map library unavailable right now. Keeping Fallback Schematic View active.");
+          return;
+        }
+        useFallbackView = false;
+      } else {
+        useFallbackView = true;
+      }
+      renderMap();
+    }
+
+    function renderMap() {
+      const filtered = state.resources.filter(r => activeTypes.has(r.type));
+      document.getElementById("visibleCountLabel").textContent = filtered.length;
+      document.getElementById("totalCountLabel").textContent = state.resources.length;
+
+      const btnToggle = document.getElementById("btnToggleMapView");
+      const leafletEl = document.getElementById("leafletMap");
+      const svgEl = document.getElementById("schematicMap");
+      const osmNote = document.getElementById("osmAttributionNote");
+
+      if (useFallbackView || !window.L) {
+        btnToggle.textContent = "Fallback View: ON (Tap for Web Map)";
+        btnToggle.className = "btn-warn btn-sm";
+        leafletEl.classList.add("hidden");
+        osmNote.classList.add("hidden");
+        svgEl.classList.remove("hidden");
+        renderFallbackSchematicMap(filtered);
+      } else {
+        btnToggle.textContent = "Fallback View: OFF (Using Web Map)";
+        btnToggle.className = "btn-secondary btn-sm";
+        svgEl.classList.add("hidden");
+        leafletEl.classList.remove("hidden");
+        osmNote.classList.remove("hidden");
+        renderLeafletWebMap(filtered);
+      }
+    }
+
+    function renderLeafletWebMap(filtered) {
+      const c = state.centre;
+      if (!leafletMap) {
+        leafletMap = L.map("leafletMap").setView([c.lat, c.lng], 12);
+        const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 19
+        }).addTo(leafletMap);
+
+        tiles.on("tileerror", () => {
+          useFallbackView = true;
+          document.getElementById("mapStatusNotice").innerHTML =
+            "Web map tiles could not load (e.g., offline or opened via <code>file://</code> without HTTP Referer). Automatically switched to the <strong>Fallback Schematic View</strong>.";
+          renderMap();
+        });
+
+        leafletLayer = L.layerGroup().addTo(leafletMap);
+        leafletMap.on("zoomend", () => {
+          if (!useFallbackView) renderLeafletMarkersOnly(state.resources.filter(r => activeTypes.has(r.type)));
+        });
+        leafletMap.on("click", (e) => handleMapTap(e.latlng.lat, e.latlng.lng));
+      }
+
+      setTimeout(() => {
+        leafletMap.invalidateSize();
+        renderLeafletMarkersOnly(filtered);
+      }, 60);
+    }
+
+    function renderLeafletMarkersOnly(filtered) {
+      if (!leafletMap || !leafletLayer) return;
+      const c = state.centre;
+      leafletLayer.clearLayers();
+
+      // Centre radius circle (8-10 km)
+      L.circle([c.lat, c.lng], {
+        radius: Number(c.radiusKm) * 1000,
+        color: "#0f62fe",
+        fillColor: "#0f62fe",
+        fillOpacity: 0.08,
+        weight: 2
+      }).addTo(leafletLayer);
+
+      // Centre pin
+      const centreIcon = L.divIcon({
+        className: "",
+        html: `<div class="centre-pin" title="${escapeHtml(c.name)}">C</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      L.marker([c.lat, c.lng], { icon: centreIcon, zIndexOffset: 500 })
+        .addTo(leafletLayer)
+        .bindTooltip(`${c.name} (${c.radiusKm} km radius)`);
+
+      // Compute pixel positions at current zoom and declutter close markers
+      const itemsWithPx = filtered.map((res, idx) => {
+        const pt = leafletMap.latLngToLayerPoint([res.lat, res.lng]);
+        return { res, idx, x: pt.x, y: pt.y };
+      });
+
+      const { positioned, anyDecluttered } = declutterScreenPoints(itemsWithPx, 28);
+      document.getElementById("declutterBadge").classList.toggle("hidden", !anyDecluttered);
+
+      positioned.forEach(p => {
+        const isSelected = p.res.id === selectedResourceId;
+        const color = getTypeColor(p.res.type);
+        const trueLatLng = [p.res.lat, p.res.lng];
+        const drawLatLng = p.decluttered
+          ? leafletMap.layerPointToLatLng([p.drawX, p.drawY])
+          : trueLatLng;
+
+        if (p.decluttered) {
+          L.polyline([trueLatLng, drawLatLng], {
+            color: "#475569",
+            weight: 1.5,
+            dashArray: "3, 3"
+          }).addTo(leafletLayer);
+
+          L.circleMarker(trueLatLng, {
+            radius: 3.5,
+            fillColor: "#334155",
+            color: "#ffffff",
+            weight: 1,
+            fillOpacity: 1
+          }).addTo(leafletLayer);
+        }
+
+        const pinIcon = L.divIcon({
+          className: "",
+          html: `<div class="custom-pin ${isSelected ? "selected" : ""}" style="background:${color};">${p.idx + 1}</div>`,
+          iconSize: isSelected ? [32, 32] : [26, 26],
+          iconAnchor: isSelected ? [16, 16] : [13, 13]
+        });
+
+        const marker = L.marker(drawLatLng, {
+          icon: pinIcon,
+          zIndexOffset: isSelected ? 1000 : 100
+        }).addTo(leafletLayer);
+
+        marker.on("click", () => selectResource(p.res.id));
+        marker.bindTooltip(`#${p.idx + 1} ${p.res.name} (${p.res.type})`);
+      });
+    }
+
+    function renderFallbackSchematicMap(filtered) {
+      const svg = document.getElementById("schematicMap");
+      const cx = 200, cy = 155;
+      const scaleKmToPx = 11.5;
+      const rPx = Number(state.centre.radiusKm) * scaleKmToPx;
+
+      const itemsWithPx = filtered.map((res, idx) => {
+        const dLatKm = (res.lat - state.centre.lat) * 111;
+        const dLngKm = (res.lng - state.centre.lng) * 111 * Math.cos(state.centre.lat * Math.PI / 180);
+        return {
+          res,
+          idx,
+          x: Math.max(24, Math.min(376, cx + dLngKm * scaleKmToPx)),
+          y: Math.max(24, Math.min(282, cy - dLatKm * scaleKmToPx))
+        };
+      });
+
+      const { positioned, anyDecluttered } = declutterScreenPoints(itemsWithPx, 28);
+      document.getElementById("declutterBadge").classList.toggle("hidden", !anyDecluttered);
+
+      let content = `
+        <defs>
+          <pattern id="fbGrid" width="23" height="23" patternUnits="userSpaceOnUse">
+            <path d="M 23 0 L 0 0 0 23" fill="none" stroke="#dbe6f0" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="400" height="310" fill="#eef4f8"/>
+        <rect width="400" height="310" fill="url(#fbGrid)"/>
+
+        <circle cx="${cx}" cy="${cy}" r="${rPx}" fill="rgba(15, 98, 254, 0.08)" stroke="#0f62fe" stroke-width="2" stroke-dasharray="6 4"/>
+        <circle cx="${cx}" cy="${cy}" r="${4 * scaleKmToPx}" fill="none" stroke="#93c5fd" stroke-width="1" stroke-dasharray="2 3"/>
+        <text x="${cx}" y="${Math.max(14, cy - rPx - 6)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0043ce">
+          Sample Radius: ${Number(state.centre.radiusKm).toFixed(1)} km
+        </text>
+      `;
+
+      // Draw leader lines & true anchors first so markers render cleanly on top
+      positioned.forEach(p => {
+        if (p.decluttered) {
+          content += `
+            <line x1="${p.anchorX}" y1="${p.anchorY}" x2="${p.drawX}" y2="${p.drawY}" stroke="#475569" stroke-width="1.3" stroke-dasharray="3 2"/>
+            <circle cx="${p.anchorX}" cy="${p.anchorY}" r="3.5" fill="#334155" stroke="#fff" stroke-width="1"/>
+          `;
+        }
+      });
+
+      positioned.forEach(p => {
+        const isSelected = p.res.id === selectedResourceId;
+        const color = getTypeColor(p.res.type);
+        content += `
+          <g style="cursor:pointer;" onclick="selectResource('${p.res.id}')">
+            ${isSelected ? `<circle cx="${p.drawX}" cy="${p.drawY}" r="17" fill="rgba(245,158,11,0.28)" stroke="#f59e0b" stroke-width="2.5"/>` : ""}
+            <circle cx="${p.drawX}" cy="${p.drawY}" r="${isSelected ? 13 : 11.5}" fill="${color}" stroke="#ffffff" stroke-width="2"/>
+            <text x="${p.drawX}" y="${p.drawY + 4}" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">${p.idx + 1}</text>
+          </g>
+        `;
+      });
+
+      content += `
+        <g>
+          <circle cx="${cx}" cy="${cy}" r="12" fill="#0f62fe" stroke="#ffffff" stroke-width="2.5"/>
+          <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#ffffff">C</text>
+        </g>
+        <text x="8" y="302" font-size="9.5" font-weight="700" fill="#475569">
+          FALLBACK SCHEMATIC MAP (OFFLINE-SAFE) • 1 grid square ≈ 2 km
+        </text>
+      `;
+
+      svg.innerHTML = content;
+    }
+
+    function handleMapTap(lat, lng) {
+      if (!tapMode) return;
+      if (tapMode === "centre") {
+        state.centre.lat = Number(lat.toFixed(5));
+        state.centre.lng = Number(lng.toFixed(5));
+        saveState();
+      } else if (tapMode === "resource") {
+        pendingResCoords = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+        document.getElementById("pickedCoordsLabel").textContent =
+          `Pinned (${pendingResCoords.lat}, ${pendingResCoords.lng})`;
+      }
+      tapMode = null;
+      updateTapButtons();
+      renderAll();
+    }
+
+    /* ---------------- SELECTION, DETAIL VIEW & DIRECTORY ---------------- */
+    function selectResource(resId) {
+      selectedResourceId = resId;
+      renderDetailView();
+      renderResourceList();
+      renderMap();
+    }
+
+    function renderDetailView() {
+      const box = document.getElementById("detailViewContent");
+      const res = state.resources.find(r => r.id === selectedResourceId);
+      if (!res) {
+        box.innerHTML = `<span class="helper-text">Tap a marker on the map or a card below to inspect a simulated resource.</span>`;
+        return;
+      }
+
+      const dist = haversineKm(state.centre.lat, state.centre.lng, res.lat, res.lng).toFixed(1);
+      const inside = Number(dist) <= Number(state.centre.radiusKm);
+      const color = getTypeColor(res.type);
+
+      box.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-bottom:8px;">
+          <strong style="font-size:15.5px;">${escapeHtml(res.name)}</strong>
+          <div>
+            <span class="badge" style="background:${color}; color:#fff;">${escapeHtml(res.type)}</span>
+            <span class="badge ${inside ? "badge-inside" : "badge-outside"}">
+              ${dist} km (${inside ? "Inside" : "Outside"} ${state.centre.radiusKm} km radius)
+            </span>
+          </div>
+        </div>
+        <div class="detail-row"><strong>Location:</strong> ${escapeHtml(res.location)}</div>
+        <div class="detail-row"><strong>Contact Placeholder:</strong> ${escapeHtml(res.contactPlaceholder)}</div>
+        <div class="detail-row"><strong>What They Offer Young People:</strong> ${escapeHtml(res.offers)}</div>
+        <div class="detail-row"><strong>Who They Serve:</strong> ${escapeHtml(res.serves)}</div>
+        <div class="helper-text" style="margin-top:6px;">Status: Simulated sample record (not verified Dream a Dream data).</div>
+      `;
+    }
+
+    function renderResourceList() {
+      const container = document.getElementById("resourceListContainer");
+      const filtered = state.resources.filter(r => activeTypes.has(r.type));
+      document.getElementById("listCountLabel").textContent = filtered.length;
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="notice-warn" style="margin-bottom:0;">
+            No simulated resources match the active filters. Click <strong>Reset Filters (Show All)</strong> above to restore the full set.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((res, idx) => {
+        const dist = haversineKm(state.centre.lat, state.centre.lng, res.lat, res.lng).toFixed(1);
+        const inside = Number(dist) <= Number(state.centre.radiusKm);
+        const isSelected = res.id === selectedResourceId;
+        const color = getTypeColor(res.type);
+
+        return `
+          <div class="resource-card ${isSelected ? "selected" : ""}">
+            <div class="resource-card-top">
+              <strong>
+                <span class="badge" style="background:${color}; color:#fff; margin-right:4px;">#${idx + 1}</span>
+                ${escapeHtml(res.name)}
+              </strong>
+              <div>
+                ${isSelected ? `<span class="badge badge-selected">Selected</span>` : ""}
+                <span class="badge badge-type">${escapeHtml(res.type)}</span>
+                <span class="badge ${inside ? "badge-inside" : "badge-outside"}">${dist} km</span>
+              </div>
+            </div>
+            <div class="helper-text" style="font-size:13px; color:var(--text);">
+              <strong>Location:</strong> ${escapeHtml(res.location)}<br/>
+              <strong>Offers:</strong> ${escapeHtml(res.offers)}<br/>
+              <strong>Serves:</strong> ${escapeHtml(res.serves)}<br/>
+              <strong>Contact:</strong> ${escapeHtml(res.contactPlaceholder)}
+            </div>
+            <div style="margin-top:8px;">
+              <button type="button" class="btn-secondary btn-sm" onclick="selectResource('${res.id}')">
+                ${isSelected ? "Highlighted on Map ✓" : "Identify &amp; Open Details"}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function resetTask2SampleData() {
+      if (!confirm("Reset sample centre and simulated resources back to default?")) return;
+      state = getDefaultSampleData();
+      activeTypes = new Set(state.resourceTypes);
+      selectedResourceId = state.resources[0].id;
+      saveState();
+      renderAll();
+    }
+
+    function renderAll() {
+      renderCentreControls();
+      renderFiltersAndLegend();
+      renderMap();
+      renderDetailView();
+      renderResourceList();
+    }
+
+    document.getElementById("centreRadiusRange").addEventListener("input", (e) => {
+      state.centre.radiusKm = parseFloat(e.target.value);
+      document.getElementById("centreRadiusDisplay").textContent = Number(state.centre.radiusKm).toFixed(1);
+      renderMap();
+      renderDetailView();
+      renderResourceList();
+    });
+
+    document.getElementById("schematicMap").addEventListener("click", (e) => {
+      if (!tapMode) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const xPx = ((e.clientX - rect.left) / rect.width) * 400;
+      const yPx = ((e.clientY - rect.top) / rect.height) * 310;
+      const scaleKmToPx = 11.5;
+      const dLngKm = (xPx - 200) / scaleKmToPx;
+      const dLatKm = (155 - yPx) / scaleKmToPx;
+      const newLat = state.centre.lat + (dLatKm / 111);
+      const newLng = state.centre.lng + (dLngKm / (111 * Math.cos(state.centre.lat * Math.PI / 180)));
+      handleMapTap(newLat, newLng);
+    });
+
+    window.addEventListener("offline", () => {
+      useFallbackView = true;
+      renderMap();
+    });
+
+    loadSavedState();
+    renderAll();
+  </script>
+</body>
+</html>
