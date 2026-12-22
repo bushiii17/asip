@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Task 4 Prototype — Define &amp; Display Locality Gaps (Simulated)</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #d8e0ea;
+      --text: #16202a;
+      --muted: #526173;
+      --primary: #0f62fe;
+      --primary-dark: #0043ce;
+      --primary-soft: #edf4ff;
+      --warn-bg: #fff8e1;
+      --warn-border: #f59e0b;
+      --warn-text: #78350f;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 15px;
+      padding-bottom: 82px;
+    }
+
+    .sim-banner {
+      background: var(--warn-bg);
+      border-bottom: 2px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .container { max-width: 1080px; margin: 0 auto; padding: 12px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 820px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+
+    .form-group { margin-bottom: 11px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .helper-text { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea { min-height: 70px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .btn-sm { min-height: 38px; padding: 6px 11px; font-size: 13px; }
+    .btn-block { width: 100%; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .badge-sim { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #fcd34d; }
+    .badge-type { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-ok { background: var(--success-soft); color: var(--success); border: 1px solid #86efac; }
+    .badge-gap { background: var(--danger-soft); color: var(--danger); border: 1px solid #fca5a5; }
+    .badge-suppressed { background: #f1f5f9; color: #334155; border: 1px dashed #64748b; }
+
+    /* Rule Inspector Panel */
+    .rule-panel {
+      background: #f0f7ff;
+      border: 1.5px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .rule-formula {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .rule-controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    /* Locality Gap Cards */
+    .locality-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
+      background: var(--surface);
+    }
+
+    .locality-card.highlighted {
+      border-color: #dc2626;
+      background: #fffafa;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+    }
+
+    .locality-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .metric-pill {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 12px;
+    }
+
+    .metric-val {
+      display: block;
+      font-size: 15px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .basis-box {
+      background: var(--surface-alt);
+      border-left: 4px solid var(--border);
+      padding: 7px 10px;
+      font-size: 12.5px;
+      border-radius: 0 8px 8px 0;
+      margin-top: 8px;
+    }
+
+    .locality-card.highlighted .basis-box {
+      border-left-color: #dc2626;
+      background: #fef2f2;
+      color: #7f1d1d;
+    }
+
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .filter-btn {
+      min-height: 38px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .filter-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    /* Map */
+    .map-box {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #eef4f8;
+    }
+    #leafletMap { width: 100%; height: 320px; z-index: 1; }
+    #schematicMap { width: 100%; height: auto; display: block; }
+
+    .custom-pin {
+      display: flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 50%;
+      color: #fff; font-size: 11px; font-weight: 800;
+      border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    }
+
+    .centre-pin {
+      display: flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; border-radius: 50%;
+      background: #0f62fe; color: #fff; font-size: 11.5px; font-weight: 900;
+      border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(15,98,254,0.4);
+    }
+
+    .map-legend {
+      display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 10px;
+      background: var(--surface); border-top: 1px solid var(--border); font-size: 12px;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    /* Bottom Mobile Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 950;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+
+    .nav-btn {
+      min-height: 58px;
+      padding: 6px 4px;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      flex-direction: column;
+      gap: 2px;
+      border: none;
+    }
+    .nav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-top: 3px solid var(--primary);
+    }
+    .nav-icon { font-size: 17px; line-height: 1; }
+
+    .notice-danger {
+      padding: 9px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px;
+      background: var(--danger-soft); border: 1px solid #fca5a5; color: var(--danger);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="sim-banner">
+    SIMULATED SAMPLE PROTOTYPE (Task 4 — Locality Gaps) — Not real Dream a Dream data. No real personal youth data.
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <div class="brand-title">
+          Locality Gaps &amp; Resource Prototype
+          <span class="badge badge-sim">SIMULATED SAMPLE</span>
+        </div>
+        <div class="brand-sub" id="headerSummary">
+          [SIMULATED] Sample Thriving Centre • Radius: 9.0 km • Privacy Threshold: ≥ 5
+        </div>
+      </div>
+
+      <button type="button" class="btn-secondary btn-sm" onclick="resetDemoState()">
+        Reset Sample Data
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- =============================================================== -->
+    <!-- TAB 1: LOCALITY GAPS VIEW (proj/TS5922 PRIMARY FOCUS)           -->
+    <!-- =============================================================== -->
+    <section id="tab-gaps" class="tab-panel">
+
+      <!-- Inspectable & Adjustable Gap Rule Card -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Define &amp; Inspect Locality Gap Rule</h2>
+          <span class="badge badge-type">Transparent Rule (Not a Risk Score)</span>
+        </div>
+
+        <div class="rule-panel">
+          <div class="rule-formula" id="liveRuleFormula"></div>
+
+          <div class="rule-controls-grid">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="ruleMinYouth">Highlight if Youth Count ≥</label>
+              <input type="number" id="ruleMinYouth" min="1" max="500" value="15" oninput="updateGapRule()" />
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="ruleMaxResources">AND Nearby Resources ≤</label>
+              <input type="number" id="ruleMaxResources" min="0" max="20" value="1" oninput="updateGapRule()" />
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="ruleNearbyKm">Nearby Distance (km)</label>
+              <input type="number" id="ruleNearbyKm" min="0.5" max="10" step="0.5" value="3.0" oninput="updateGapRule()" />
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="rulePrivacyThreshold">Privacy Min Group Size</label>
+              <input type="number" id="rulePrivacyThreshold" min="2" max="50" value="5" oninput="updateGapRule()" />
+              <div class="helper-text">Prototype setting (suppresses counts below this)</div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+              <input type="checkbox" id="ruleIncludeReachGap" checked onchange="updateGapRule()" style="width:18px; height:18px;" />
+              Also highlight localities with <strong>No Recorded Programme Reach</strong>
+            </label>
+            <button type="button" class="btn-secondary btn-sm" onclick="resetGapRuleDefaults()">Reset Rule Defaults</button>
+          </div>
+        </div>
+
+        <!-- Quick Filter Bar -->
+        <div class="filter-row">
+          <button type="button" id="btnFilterAllLocalities" class="filter-btn active" onclick="setGapViewFilter('all')">
+            All Sample Localities (<span id="countAllLocs">0</span>)
+          </button>
+          <button type="button" id="btnFilterHighlightedOnly" class="filter-btn" onclick="setGapViewFilter('highlighted')">
+            Highlighted Gaps Only (<span id="countGapLocs">0</span>)
+          </button>
+          <button type="button" class="btn-secondary btn-sm" onclick="openMapWithGaps()">
+            View Highlighted Gaps on Map →
+          </button>
+        </div>
+
+        <!-- Locality Gap Cards -->
+        <div id="localityGapCards"></div>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 2: MAP & CENTRE (TASK 2 + GAP OVERLAY)                      -->
+    <!-- =============================================================== -->
+    <section id="tab-map" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Resource &amp; Locality Gap Map</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="btnToggleGapOverlay" class="btn-warn btn-sm" onclick="toggleGapOverlay()">
+              Gap Overlay: ON
+            </button>
+            <button type="button" id="btnToggleFallback" class="btn-secondary btn-sm" onclick="toggleFallbackMap()">
+              Fallback Map
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-row" id="mapTypeFilterBar"></div>
+
+        <div class="map-box">
+          <div id="leafletMap"></div>
+          <svg id="schematicMap" class="hidden" viewBox="0 0 400 310" aria-label="Fallback Schematic Map"></svg>
+          <div class="map-legend">
+            <span class="legend-item"><span class="dot" style="background:#0f62fe;"></span> Sample Centre (C)</span>
+            <span class="legend-item"><span class="dot" style="background:#0e7490;"></span> Simulated Resource</span>
+            <span class="legend-item"><span class="dot" style="background:#dc2626;"></span> Highlighted Gap Locality</span>
+            <span id="osmAttr" class="helper-text" style="margin:0;">
+              Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
+            </span>
+          </div>
+        </div>
+
+        <div id="mapInspector" class="helper-text" style="margin-top:8px;">
+          Tap any marker or highlighted gap circle on the map to inspect details.
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 3: TASK 2/3 DATA INPUTS (YOUTH COUNTS, REACH & RESOURCES)   -->
+    <!-- =============================================================== -->
+    <section id="tab-data" class="tab-panel hidden">
+      <div class="grid-2">
+        <!-- Record Anonymous Youth Count (Task 3) -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Record Anonymous Youth Count</h2>
+            <span class="badge badge-sim">OFFLINE-CAPABLE</span>
+          </div>
+          <div class="notice-danger">
+            <strong>Anonymity Rule:</strong> Record aggregate counts by locality only. Never enter a young person's name, phone number, or address.
+          </div>
+
+          <div class="form-group">
+            <label for="ycLocalitySelect">Sample Locality *</label>
+            <select id="ycLocalitySelect"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="ycAgeGroup">Age Group *</label>
+            <select id="ycAgeGroup">
+              <option value="10-13">10–13 years</option>
+              <option value="14-17" selected>14–17 years</option>
+              <option value="18-21">18–21 years</option>
+              <option value="22-25">22–25 years</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="ycCountInput">Aggregate Youth Count *</label>
+            <input type="number" id="ycCountInput" min="1" max="5000" placeholder="e.g. 16" />
+          </div>
+
+          <div class="form-group">
+            <label for="ycReachSelect">Update Locality Programme Reach?</label>
+            <select id="ycReachSelect">
+              <option value="keep">Keep current reach status</option>
+              <option value="yes">Mark Programme Reach = Recorded</option>
+              <option value="no">Mark Programme Reach = Not Recorded</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn-primary btn-block" onclick="addYouthCountEntry()">
+            Save Count Locally &amp; Recalculate Gaps
+          </button>
+        </div>
+
+        <!-- Add Simulated Resource (Task 2/3) -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Add Simulated Resource</h2>
+            <span class="badge badge-sim">PLACEHOLDER ONLY</span>
+          </div>
+
+          <div class="form-group">
+            <label for="resNameInput">Resource Name *</label>
+            <input type="text" id="resNameInput" placeholder="e.g. [SIMULATED] South Skills Drop-in" />
+          </div>
+
+          <div class="form-group">
+            <label for="resTypeInput">Resource Type *</label>
+            <select id="resTypeInput"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="resLocalityInput">Nearest Locality *</label>
+            <select id="resLocalityInput"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="resContactInput">Contact Placeholder *</label>
+            <input type="text" id="resContactInput" value="[Contact Placeholder — Simulated Desk]" />
+          </div>
+
+          <div class="form-group">
+            <label for="resOffersInput">What They Offer Young People *</label>
+            <input type="text" id="resOffersInput" placeholder="e.g. Vocational training &amp; mentorship" />
+          </div>
+
+          <div class="form-group">
+            <label for="resReachInput">Includes Recorded Programme Reach?</label>
+            <select id="resReachInput">
+              <option value="yes">Yes — Programme reach recorded</option>
+              <option value="no">No — No programme reach recorded</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn-primary btn-block" onclick="addResourceEntry()">
+            Save Resource &amp; Recalculate Gaps
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav" aria-label="Prototype Navigation">
+    <button type="button" class="nav-btn active" data-tab="gaps" onclick="switchTab('gaps')">
+      <span class="nav-icon">📊</span>
+      <span>Locality Gaps</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="map" onclick="switchTab('map')">
+      <span class="nav-icon">🗺️</span>
+      <span>Map &amp; Centre</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="data" onclick="switchTab('data')">
+      <span class="nav-icon">📝</span>
+      <span>Add Counts / Data</span>
+    </button>
+  </nav>
+
+  <script>
+    /*****************************************************************
+     * TASK 4 — SUBTASK: Define and display locality gaps (proj/TS5922)
+     * Uses locality, youth-count, resource, and programme-reach data
+     * with an inspectable, adjustable rule and explicit basis.
+     *****************************************************************/
+
+    const DB_NAME = "Task4LocalityGapsDB_v1";
+    const DB_VER = 1;
+    const STORE = "state";
+    const LS_KEY = "Task4LocalityGapsLS_v1";
+
+    const RESOURCE_TYPES = ["Education", "Life Skills", "Training", "Internships", "Employment"];
+
+    function createInitialData() {
+      return {
+        id: "singleton",
+        centre: {
+          name: "[SIMULATED] Sample Thriving Centre",
+          lat: 12.9716,
+          lng: 77.5946,
+          radiusKm: 9.0
+        },
+        gapRule: {
+          minYouthForGap: 15,
+          maxResourcesForGap: 1,
+          nearbyKm: 3.0,
+          includeNoReachGap: true,
+          privacyThreshold: 5
+        },
+        localities: [
+          {
+            id: "loc-a",
+            name: "Ward A — Central Market (Simulated)",
+            lat: 12.9750,
+            lng: 77.5950,
+            programmeReachRecorded: true
+          },
+          {
+            id: "loc-b",
+            name: "Ward B — North Colony (Simulated)",
+            lat: 13.0050,
+            lng: 77.6020,
+            programmeReachRecorded: false
+          },
+          {
+            id: "loc-c",
+            name: "Ward C — East Industrial (Simulated)",
+            lat: 12.9720,
+            lng: 77.6480,
+            programmeReachRecorded: true
+          },
+          {
+            id: "loc-d",
+            name: "Ward D — South Settlement (Simulated)",
+            lat: 12.9260,
+            lng: 77.5920,
+            programmeReachRecorded: false
+          },
+          {
+            id: "loc-e",
+            name: "Ward E — West Outskirts (Simulated)",
+            lat: 12.9620,
+            lng: 77.5280,
+            programmeReachRecorded: false
+          }
+        ],
+        // Task 3 simulated anonymous youth counts
+        youthCounts: [
+          { id: "yc-1", localityId: "loc-a", ageGroup: "14-17", count: 24 },
+          { id: "yc-2", localityId: "loc-b", ageGroup: "18-21", count: 18 },
+          { id: "yc-3", localityId: "loc-c", ageGroup: "18-21", count: 11 },
+          { id: "yc-4", localityId: "loc-d", ageGroup: "14-17", count: 27 },
+          { id: "yc-5", localityId: "loc-e", ageGroup: "18-21", count: 3 } // Below default privacy threshold (5)
+        ],
+        // Task 2/3 simulated resources
+        resources: [
+          {
+            id: "r-1",
+            name: "[SIMULATED] Central Bridge Study Space",
+            type: "Education",
+            localityId: "loc-a",
+            lat: 12.9770,
+            lng: 77.5920,
+            contactPlaceholder: "[Contact Placeholder — Study Desk]",
+            offers: "After-school tutoring & bridge classes",
+            serves: "Youth aged 10–17",
+            reachRecorded: true
+          },
+          {
+            id: "r-2",
+            name: "[SIMULATED] City Youth Life-Skills Hub",
+            type: "Life Skills",
+            localityId: "loc-a",
+            lat: 12.9710,
+            lng: 77.6010,
+            contactPlaceholder: "[Contact Placeholder — Facilitator Desk]",
+            offers: "Confidence & communication clubs",
+            serves: "Youth aged 14–21",
+            reachRecorded: true
+          },
+          {
+            id: "r-3",
+            name: "[SIMULATED] Central Career Connect",
+            type: "Employment",
+            localityId: "loc-a",
+            lat: 12.9680,
+            lng: 77.5890,
+            contactPlaceholder: "[Contact Placeholder — Placement Desk]",
+            offers: "CV prep & local job matching",
+            serves: "Youth aged 18–25",
+            reachRecorded: true
+          },
+          {
+            id: "r-4",
+            name: "[SIMULATED] East Vocational Training Cell",
+            type: "Training",
+            localityId: "loc-c",
+            lat: 12.9740,
+            lng: 77.6450,
+            contactPlaceholder: "[Contact Placeholder — Training Office]",
+            offers: "Tailoring & basic electronics skills",
+            serves: "Youth aged 18–24",
+            reachRecorded: true
+          },
+          {
+            id: "r-5",
+            name: "[SIMULATED] North Edge Internship Desk",
+            type: "Internships",
+            localityId: "loc-b",
+            lat: 13.0080,
+            lng: 77.6060,
+            contactPlaceholder: "[Contact Placeholder — Internship Desk]",
+            offers: "Short retail internships (no formal Dream a Dream reach recorded)",
+            serves: "Youth aged 18–22",
+            reachRecorded: false
+          }
+          // Note: Ward D has 27 youth and 0 nearby resources; Ward B has 18 youth, 1 resource, and no programme reach!
+        ]
+      };
+    }
+
+    let appState = createInitialData();
+    let activeTab = "gaps";
+    let gapViewFilter = "all"; // 'all' | 'highlighted'
+    let showGapOverlay = true;
+    let useFallbackMap = !window.L || !navigator.onLine;
+    let activeMapTypes = new Set(RESOURCE_TYPES);
+    let leafletMap = null;
+    let leafletLayer = null;
+
+    /* ---------------- INDEXEDDB + LOCALSTORAGE ---------------- */
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(); return; }
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadData() {
+      try {
+        const db = await openDB();
+        const saved = await new Promise((res, rej) => {
+          const r = db.transaction(STORE, "readonly").objectStore(STORE).get("singleton");
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+        if (saved) { appState = saved; return; }
+      } catch (_) {}
+      try {
+        const ls = localStorage.getItem(LS_KEY);
+        if (ls) appState = JSON.parse(ls);
+      } catch (_) {}
+    }
+
+    async function saveData() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(appState)); } catch (_) {}
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const r = db.transaction(STORE, "readwrite").objectStore(STORE).put(appState);
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /* ---------------- LOCALITY GAP EVALUATION ---------------- */
+    function evaluateLocalities() {
+      const rule = appState.gapRule;
+      return appState.localities.map(loc => {
+        const rawYouth = appState.youthCounts
+          .filter(y => y.localityId === loc.id)
+          .reduce((sum, y) => sum + Number(y.count), 0);
+
+        const suppressed = rawYouth > 0 && rawYouth < rule.privacyThreshold;
+        const visibleYouth = suppressed ? null : rawYouth;
+
+        const nearbyResources = appState.resources.filter(r =>
+          r.localityId === loc.id || haversineKm(loc.lat, loc.lng, r.lat, r.lng) <= rule.nearbyKm
+        );
+
+        const opportunityTypes = [...new Set(nearbyResources.map(r => r.type))];
+        const missingTypes = RESOURCE_TYPES.filter(t => !opportunityTypes.includes(t));
+
+        const hasReach = loc.programmeReachRecorded || nearbyResources.some(r => r.reachRecorded === true);
+        const meetsCountAndResourceGap = !suppressed && rawYouth >= rule.minYouthForGap && nearbyResources.length <= rule.maxResourcesForGap;
+        const meetsReachGap = rule.includeNoReachGap && !hasReach;
+        const isHighlighted = meetsCountAndResourceGap || meetsReachGap;
+
+        // Build plain-language, transparent basis so staff see exact reasons
+        const reasons = [];
+        if (suppressed) {
+          reasons.push(`Area youth count is below the privacy threshold (< ${rule.privacyThreshold}) and is suppressed, so count-based gap comparison is not inferred.`);
+        } else if (meetsCountAndResourceGap) {
+          reasons.push(`Visible youth count (${rawYouth}) ≥ ${rule.minYouthForGap} AND nearby resources (${nearbyResources.length} within ${rule.nearbyKm} km) ≤ ${rule.maxResourcesForGap}.`);
+        } else {
+          reasons.push(`Count/resource condition not met (Youth: ${rawYouth} vs ≥ ${rule.minYouthForGap}; Nearby resources: ${nearbyResources.length} vs ≤ ${rule.maxResourcesForGap}).`);
+        }
+
+        if (!hasReach) {
+          reasons.push(rule.includeNoReachGap
+            ? `No recorded programme reach in this locality.`
+            : `No recorded programme reach (reach flagging is currently turned off).`);
+        } else {
+          reasons.push(`Programme reach is recorded.`);
+        }
+
+        return {
+          locality: loc,
+          rawYouth,
+          suppressed,
+          visibleYouth,
+          nearbyResources,
+          opportunityTypes,
+          missingTypes,
+          hasReach,
+          meetsCountAndResourceGap,
+          meetsReachGap,
+          isHighlighted,
+          basisText: reasons.join(" ")
+        };
+      });
+    }
+
+    function updateGapRule() {
+      const minY = parseInt(document.getElementById("ruleMinYouth").value, 10);
+      const maxR = parseInt(document.getElementById("ruleMaxResources").value, 10);
+      const km = parseFloat(document.getElementById("ruleNearbyKm").value);
+      const priv = parseInt(document.getElementById("rulePrivacyThreshold").value, 10);
+      const incReach = document.getElementById("ruleIncludeReachGap").checked;
+
+      if (!isNaN(minY) && minY >= 1) appState.gapRule.minYouthForGap = minY;
+      if (!isNaN(maxR) && maxR >= 0) appState.gapRule.maxResourcesForGap = maxR;
+      if (!isNaN(km) && km >= 0.5) appState.gapRule.nearbyKm = km;
+      if (!isNaN(priv) && priv >= 2) appState.gapRule.privacyThreshold = priv;
+      appState.gapRule.includeNoReachGap = incReach;
+
+      saveData();
+      renderGapsView();
+      renderHeader();
+      if (activeTab === "map") renderMap();
+    }
+
+    function resetGapRuleDefaults() {
+      appState.gapRule = {
+        minYouthForGap: 15,
+        maxResourcesForGap: 1,
+        nearbyKm: 3.0,
+        includeNoReachGap: true,
+        privacyThreshold: 5
+      };
+      saveData();
+      renderAll();
+    }
+
+    function setGapViewFilter(mode) {
+      gapViewFilter = mode;
+      document.getElementById("btnFilterAllLocalities").classList.toggle("active", mode === "all");
+      document.getElementById("btnFilterHighlightedOnly").classList.toggle("active", mode === "highlighted");
+      renderGapsView();
+    }
+
+    function openMapWithGaps() {
+      showGapOverlay = true;
+      switchTab("map");
+    }
+
+    function renderGapsView() {
+      const r = appState.gapRule;
+      document.getElementById("ruleMinYouth").value = r.minYouthForGap;
+      document.getElementById("ruleMaxResources").value = r.maxResourcesForGap;
+      document.getElementById("ruleNearbyKm").value = r.nearbyKm;
+      document.getElementById("rulePrivacyThreshold").value = r.privacyThreshold;
+      document.getElementById("ruleIncludeReachGap").checked = r.includeNoReachGap;
+
+      document.getElementById("liveRuleFormula").innerHTML = `
+        <strong>Current Documented Rule:</strong> Highlight a locality if
+        <code>Visible Youth Count ≥ ${r.minYouthForGap}</code> AND
+        <code>Nearby Resources (within ${r.nearbyKm} km) ≤ ${r.maxResourcesForGap}</code>
+        ${r.includeNoReachGap ? ` OR <code>Programme Reach = Not Recorded</code>` : ""}.
+        Counts below <strong>${r.privacyThreshold}</strong> are suppressed for privacy.
+      `;
+
+      const evaluations = evaluateLocalities();
+      const highlightedCount = evaluations.filter(e => e.isHighlighted).length;
+      document.getElementById("countAllLocs").textContent = evaluations.length;
+      document.getElementById("countGapLocs").textContent = highlightedCount;
+
+      const visible = gapViewFilter === "highlighted"
+        ? evaluations.filter(e => e.isHighlighted)
+        : evaluations;
+
+      const container = document.getElementById("localityGapCards");
+      if (!visible.length) {
+        container.innerHTML = `<p class="helper-text">No localities match the current highlight filter.</p>`;
+        return;
+      }
+
+      container.innerHTML = visible.map(ev => {
+        const youthDisplay = ev.suppressed
+          ? `Suppressed (< ${r.privacyThreshold})`
+          : String(ev.visibleYouth);
+
+        return `
+          <div class="locality-card ${ev.isHighlighted ? "highlighted" : ""}">
+            <div class="locality-top">
+              <strong style="font-size:15.5px;">${escapeHtml(ev.locality.name)}</strong>
+              <div>
+                ${ev.meetsCountAndResourceGap ? `<span class="badge badge-gap">Youth / Resource Gap</span>` : ""}
+                ${ev.meetsReachGap ? `<span class="badge badge-gap">No Programme Reach</span>` : ""}
+                ${!ev.isHighlighted ? `<span class="badge badge-ok">Within Threshold</span>` : ""}
+              </div>
+            </div>
+
+            <div class="metrics-strip">
+              <div class="metric-pill">
+                Youth Count
+                <span class="metric-val">${escapeHtml(youthDisplay)}</span>
+              </div>
+              <div class="metric-pill">
+                Nearby Resources
+                <span class="metric-val">${ev.nearbyResources.length}</span>
+              </div>
+              <div class="metric-pill">
+                Programme Reach
+                <span class="metric-val" style="color:${ev.hasReach ? "#15803d" : "#b91c1c"};">
+                  ${ev.hasReach ? "Recorded" : "None"}
+                </span>
+              </div>
+            </div>
+
+            <div style="font-size:13px; margin-bottom:4px;">
+              <strong>Opportunity Types Present:</strong>
+              ${ev.opportunityTypes.length
+                ? ev.opportunityTypes.map(t => `<span class="badge badge-type">${escapeHtml(t)}</span>`).join(" ")
+                : `<span class="helper-text">None within ${r.nearbyKm} km</span>`}
+            </div>
+
+            <div style="font-size:12.5px; color:var(--muted);">
+              <strong>Missing Types:</strong>
+              ${ev.missingTypes.length ? ev.missingTypes.map(escapeHtml).join(", ") : "All brief types covered"}
+            </div>
+
+            <div class="basis-box">
+              <strong>Basis:</strong> ${escapeHtml(ev.basisText)}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* ---------------- MAP VIEW WITH GAP OVERLAY ---------------- */
+    function renderMapFilters() {
+      const bar = document.getElementById("mapTypeFilterBar");
+      bar.innerHTML = RESOURCE_TYPES.map(t => `
+        <button type="button" class="filter-btn ${activeMapTypes.has(t) ? "active" : ""}"
+          onclick="toggleMapType('${t}')">
+          ${escapeHtml(t)}
+        </button>
+      `).join("");
+    }
+
+    function toggleMapType(type) {
+      if (activeMapTypes.has(type)) activeMapTypes.delete(type);
+      else activeMapTypes.add(type);
+      renderMapFilters();
+      renderMap();
+    }
+
+    function toggleGapOverlay() {
+      showGapOverlay = !showGapOverlay;
+      const btn = document.getElementById("btnToggleGapOverlay");
+      btn.textContent = `Gap Overlay: ${showGapOverlay ? "ON" : "OFF"}`;
+      btn.className = showGapOverlay ? "btn-warn btn-sm" : "btn-secondary btn-sm";
+      renderMap();
+    }
+
+    function toggleFallbackMap() {
+      if (useFallbackMap && (!window.L || !navigator.onLine)) {
+        alert("Web map unavailable offline; staying on Fallback Schematic Map.");
+        return;
+      }
+      useFallbackMap = !useFallbackMap;
+      renderMap();
+    }
+
+    function renderMap() {
+      const btnFb = document.getElementById("btnToggleFallback");
+      const leafletEl = document.getElementById("leafletMap");
+      const svgEl = document.getElementById("schematicMap");
+      const osmAttr = document.getElementById("osmAttr");
+
+      const filteredRes = appState.resources.filter(r => activeMapTypes.has(r.type));
+      const evals = evaluateLocalities();
+
+      if (useFallbackMap || !window.L) {
+        btnFb.textContent = "Fallback Map: ON";
+        btnFb.className = "btn-warn btn-sm";
+        leafletEl.classList.add("hidden");
+        osmAttr.classList.add("hidden");
+        svgEl.classList.remove("hidden");
+        renderSchematicMap(filteredRes, evals);
+      } else {
+        btnFb.textContent = "Fallback Map: OFF";
+        btnFb.className = "btn-secondary btn-sm";
+        svgEl.classList.add("hidden");
+        leafletEl.classList.remove("hidden");
+        osmAttr.classList.remove("hidden");
+        renderLeafletMap(filteredRes, evals);
+      }
+    }
+
+    function renderLeafletMap(filteredRes, evals) {
+      const c = appState.centre;
+      if (!leafletMap) {
+        leafletMap = L.map("leafletMap").setView([c.lat, c.lng], 12);
+        const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 19
+        }).addTo(leafletMap);
+
+        tiles.on("tileerror", () => {
+          useFallbackMap = true;
+          renderMap();
+        });
+        leafletLayer = L.layerGroup().addTo(leafletMap);
+      }
+
+      setTimeout(() => {
+        leafletMap.invalidateSize();
+        leafletLayer.clearLayers();
+
+        // Centre radius
+        L.circle([c.lat, c.lng], {
+          radius: c.radiusKm * 1000,
+          color: "#0f62fe",
+          fillColor: "#0f62fe",
+          fillOpacity: 0.06,
+          weight: 2
+        }).addTo(leafletLayer);
+
+        const cIcon = L.divIcon({ className: "", html: `<div class="centre-pin">C</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+        L.marker([c.lat, c.lng], { icon: cIcon }).addTo(leafletLayer).bindTooltip(c.name);
+
+        // Locality Gap Overlay circles
+        if (showGapOverlay) {
+          evals.forEach(ev => {
+            if (!ev.isHighlighted) return;
+            const ring = L.circle([ev.locality.lat, ev.locality.lng], {
+              radius: appState.gapRule.nearbyKm * 500,
+              color: "#dc2626",
+              fillColor: "#dc2626",
+              fillOpacity: 0.16,
+              dashArray: "5,4",
+              weight: 2
+            }).addTo(leafletLayer);
+            ring.on("click", () => {
+              document.getElementById("mapInspector").innerHTML =
+                `<strong>${escapeHtml(ev.locality.name)}</strong> — ${escapeHtml(ev.basisText)}`;
+            });
+            ring.bindTooltip(`GAP: ${ev.locality.name}`);
+          });
+        }
+
+        // Resource markers
+        filteredRes.forEach((res, idx) => {
+          const icon = L.divIcon({
+            className: "",
+            html: `<div class="custom-pin" style="background:#0e7490;">${idx + 1}</div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          const m = L.marker([res.lat, res.lng], { icon }).addTo(leafletLayer);
+          m.on("click", () => {
+            document.getElementById("mapInspector").innerHTML =
+              `<strong>${escapeHtml(res.name)}</strong> (${escapeHtml(res.type)}) — ${escapeHtml(res.offers)} • ${escapeHtml(res.contactPlaceholder)}`;
+          });
+          m.bindTooltip(`${res.name} (${res.type})`);
+        });
+      }, 60);
+    }
+
+    function renderSchematicMap(filteredRes, evals) {
+      const svg = document.getElementById("schematicMap");
+      const cx = 200, cy = 155, scale = 11.5;
+      const toXY = (lat, lng) => {
+        const dLatKm = (lat - appState.centre.lat) * 111;
+        const dLngKm = (lng - appState.centre.lng) * 111 * Math.cos(appState.centre.lat * Math.PI / 180);
+        return {
+          x: Math.max(22, Math.min(378, cx + dLngKm * scale)),
+          y: Math.max(22, Math.min(284, cy - dLatKm * scale))
+        };
+      };
+
+      let out = `
+        <rect width="400" height="310" fill="#eef4f8"/>
+        <circle cx="${cx}" cy="${cy}" r="${appState.centre.radiusKm * scale}" fill="rgba(15,98,254,0.06)" stroke="#0f62fe" stroke-width="2" stroke-dasharray="5 4"/>
+      `;
+
+      evals.forEach(ev => {
+        const p = toXY(ev.locality.lat, ev.locality.lng);
+        if (showGapOverlay && ev.isHighlighted) {
+          out += `<circle cx="${p.x}" cy="${p.y}" r="26" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+        }
+        out += `<text x="${p.x}" y="${p.y + 20}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${ev.isHighlighted && showGapOverlay ? "#991b1b" : "#334155"}">${escapeHtml(ev.locality.name.split("—")[0].trim())}</text>`;
+      });
+
+      filteredRes.forEach((res, idx) => {
+        const p = toXY(res.lat, res.lng);
+        out += `
+          <g style="cursor:pointer;" onclick="document.getElementById('mapInspector').innerHTML='<strong>${escapeHtml(res.name).replace(/'/g,"")}</strong> (${escapeHtml(res.type)}) — ${escapeHtml(res.offers).replace(/'/g,"")}'">
+            <circle cx="${p.x}" cy="${p.y}" r="10" fill="#0e7490" stroke="#fff" stroke-width="2"/>
+            <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${idx + 1}</text>
+          </g>
+        `;
+      });
+
+      out += `
+        <circle cx="${cx}" cy="${cy}" r="10" fill="#0f62fe" stroke="#fff" stroke-width="2.5"/>
+        <text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">C</text>
+        <text x="8" y="302" font-size="9.5" font-weight="700" fill="#475569">FALLBACK SCHEMATIC MAP (SIMULATED)</text>
+      `;
+      svg.innerHTML = out;
+    }
+
+    /* ---------------- TASK 2/3 DATA FORMS ---------------- */
+    function populateFormSelects() {
+      const locHtml = appState.localities.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join("");
+      document.getElementById("ycLocalitySelect").innerHTML = locHtml;
+      document.getElementById("resLocalityInput").innerHTML = locHtml;
+      document.getElementById("resTypeInput").innerHTML = RESOURCE_TYPES.map(t => `<option value="${t}">${t}</option>`).join("");
+    }
+
+    async function addYouthCountEntry() {
+      const localityId = document.getElementById("ycLocalitySelect").value;
+      const ageGroup = document.getElementById("ycAgeGroup").value;
+      const count = parseInt(document.getElementById("ycCountInput").value, 10);
+      const reachAction = document.getElementById("ycReachSelect").value;
+
+      if (!count || count < 1) {
+        alert("Please enter a valid positive aggregate count.");
+        return;
+      }
+
+      appState.youthCounts.push({ id: "yc-" + Date.now(), localityId, ageGroup, count });
+
+      if (reachAction !== "keep") {
+        const loc = appState.localities.find(l => l.id === localityId);
+        if (loc) loc.programmeReachRecorded = (reachAction === "yes");
+      }
+
+      document.getElementById("ycCountInput").value = "";
+      await saveData();
+      renderAll();
+      switchTab("gaps");
+    }
+
+    async function addResourceEntry() {
+      const rawName = document.getElementById("resNameInput").value.trim();
+      const type = document.getElementById("resTypeInput").value;
+      const localityId = document.getElementById("resLocalityInput").value;
+      const contact = document.getElementById("resContactInput").value.trim();
+      const offers = document.getElementById("resOffersInput").value.trim();
+      const reachRecorded = document.getElementById("resReachInput").value === "yes";
+
+      if (!rawName || !contact || !offers) {
+        alert("Please complete Name, Contact Placeholder, and What They Offer.");
+        return;
+      }
+
+      const loc = appState.localities.find(l => l.id === localityId) || appState.localities[0];
+      const name = rawName.toUpperCase().includes("SIMULATED") ? rawName : `[SIMULATED] ${rawName}`;
+
+      appState.resources.push({
+        id: "r-" + Date.now(),
+        name,
+        type,
+        localityId,
+        lat: Number((loc.lat + (Math.random() - 0.5) * 0.01).toFixed(5)),
+        lng: Number((loc.lng + (Math.random() - 0.5) * 0.01).toFixed(5)),
+        contactPlaceholder: contact,
+        offers,
+        serves: `Young people in ${loc.name.split("—")[0].trim()}`,
+        reachRecorded
+      });
+
+      if (reachRecorded) loc.programmeReachRecorded = true;
+
+      document.getElementById("resNameInput").value = "";
+      document.getElementById("resOffersInput").value = "";
+      await saveData();
+      renderAll();
+      switchTab("gaps");
+    }
+
+    /* ---------------- NAVIGATION & INIT ---------------- */
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById("tab-" + tab)?.classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      if (tab === "map") renderMap();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderHeader() {
+      document.getElementById("headerSummary").textContent =
+        `${appState.centre.name} • Radius: ${appState.centre.radiusKm} km • Privacy Min Group: ${appState.gapRule.privacyThreshold}`;
+    }
+
+    async function resetDemoState() {
+      if (!confirm("Reset sample localities, youth counts, resources, and gap rule to default?")) return;
+      appState = createInitialData();
+      await saveData();
+      renderAll();
+    }
+
+    function renderAll() {
+      renderHeader();
+      populateFormSelects();
+      renderGapsView();
+      renderMapFilters();
+      if (activeTab === "map") renderMap();
+    }
+
+    (async function init() {
+      await loadData();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
