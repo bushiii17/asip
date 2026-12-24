@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Task 4 Prototype — Partnership Tracker &amp; Gap View (Simulated)</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #d8e0ea;
+      --text: #16202a;
+      --muted: #526173;
+      --primary: #0f62fe;
+      --primary-dark: #0043ce;
+      --primary-soft: #edf4ff;
+      --warn-bg: #fff8e1;
+      --warn-border: #f59e0b;
+      --warn-text: #78350f;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 15px;
+      padding-bottom: 84px;
+    }
+
+    .sim-banner {
+      background: var(--warn-bg);
+      border-bottom: 2px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      min-height: 36px;
+      cursor: pointer;
+    }
+    .pill-online { background: var(--success-soft); border-color: #86efac; color: var(--success); }
+    .pill-offline { background: var(--danger-soft); border-color: #fca5a5; color: var(--danger); }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 12px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 840px) { .grid-2 { grid-template-columns: 0.95fr 1.05fr; align-items: start; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .form-group { margin-bottom: 11px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .helper-text { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea { min-height: 70px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-sm { min-height: 38px; padding: 6px 11px; font-size: 13px; }
+    .btn-xs { min-height: 34px; padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+    .btn-block { width: 100%; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .badge-sim { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #fcd34d; }
+    .badge-type { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-ok { background: var(--success-soft); color: var(--success); border: 1px solid #86efac; }
+    .badge-gap { background: var(--danger-soft); color: var(--danger); border: 1px solid #fca5a5; }
+    .badge-waiting { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+    .badge-local { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+    .badge-missing { background: #f8fafc; color: #475569; border: 1px dashed #94a3b8; }
+
+    /* Conversation Status Badges */
+    .st-identified { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .st-contacted { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+    .st-in-discussion { background: #edf4ff; color: #0043ce; border: 1px solid #bfdbfe; }
+    .st-partnered { background: #f0fdf4; color: #15803d; border: 1px solid #86efac; }
+
+    /* Notices */
+    .notice-info {
+      padding: 10px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px;
+      background: #ecfeff; border: 1px solid #a5f3fc; color: #164e63;
+    }
+    .notice-warn {
+      padding: 10px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px;
+      background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
+    }
+    .notice-danger {
+      padding: 9px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px;
+      background: var(--danger-soft); border: 1px solid #fca5a5; color: var(--danger);
+    }
+
+    /* Filter Pills */
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .filter-btn {
+      min-height: 38px; padding: 6px 11px; font-size: 12.5px;
+      border-radius: 999px; border: 1.5px solid var(--border);
+      background: var(--surface-alt); color: var(--text);
+    }
+    .filter-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .filter-btn.reach-active { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+
+    /* Partnership Cards & Stage Switcher */
+    .partner-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface-alt);
+    }
+    .partner-card.editing {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .partner-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .stage-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      margin: 8px 0;
+    }
+    @media (min-width: 480px) {
+      .stage-bar { grid-template-columns: repeat(4, 1fr); }
+    }
+    .stage-btn {
+      min-height: 36px;
+      padding: 5px 6px;
+      font-size: 11.5px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+    }
+    .stage-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .reminder-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      margin-top: 6px;
+    }
+
+    .sync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    /* Locality Gap Cards */
+    .locality-card {
+      border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 13px; margin-bottom: 12px; background: var(--surface);
+    }
+    .locality-card.highlighted {
+      border-color: #dc2626; background: #fffafa;
+    }
+    .metrics-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .metric-pill { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; font-size: 11.5px; }
+    .metric-val { display: block; font-size: 14.5px; font-weight: 800; margin-top: 2px; }
+    .basis-box {
+      background: var(--surface-alt); border-left: 4px solid var(--border);
+      padding: 7px 10px; font-size: 12.5px; border-radius: 0 8px 8px 0; margin-top: 8px;
+    }
+    .locality-card.highlighted .basis-box { border-left-color: #dc2626; background: #fef2f2; color: #7f1d1d; }
+
+    /* Map */
+    .map-box { border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; background: #eef4f8; }
+    #leafletMap { width: 100%; height: 320px; z-index: 1; }
+    #schematicMap { width: 100%; height: auto; display: block; }
+    .custom-pin {
+      display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+      color: #fff; font-size: 11px; font-weight: 800; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    }
+    .centre-pin {
+      display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+      background: #0f62fe; color: #fff; font-size: 11.5px; font-weight: 900; border: 2.5px solid #fff;
+    }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 10px; background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); z-index: 950;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .nav-btn {
+      min-height: 58px; padding: 6px 2px; border-radius: 0;
+      background: transparent; color: var(--muted);
+      font-size: 11.5px; font-weight: 700; flex-direction: column; gap: 2px; border: none;
+    }
+    .nav-btn.active { color: var(--primary); background: var(--primary-soft); border-top: 3px solid var(--primary); }
+    .nav-icon { font-size: 17px; line-height: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="sim-banner">
+    SIMULATED SAMPLE PROTOTYPE (Task 4 — Partnership Tracker) — Sample entries only. No real organisations or real conversations claimed.
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <div class="brand-title">
+          Partnership Tracker &amp; Gap View
+          <span class="badge badge-sim">SIMULATED SAMPLE</span>
+        </div>
+        <div class="brand-sub" id="headerSummary">
+          [SIMULATED] Sample Thriving Centre • Offline-capable IndexedDB storage
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" id="btnConnToggle" class="pill pill-online" onclick="toggleOfflineMode()">
+          <span>●</span>
+          <span id="connText">Online</span>
+        </button>
+
+        <button type="button" class="pill" onclick="syncPendingChanges()">
+          Pending Sync: <strong id="headerPendingCount">0</strong>
+        </button>
+
+        <button type="button" class="btn-secondary btn-sm" onclick="resetDemoState()">
+          Reset Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- =============================================================== -->
+    <!-- TAB 1: PARTNERSHIP TRACKER (proj/TS5924 PRIMARY FOCUS)          -->
+    <!-- =============================================================== -->
+    <section id="tab-partners" class="tab-panel">
+
+      <!-- Offline Retention & Honest Sync Banner -->
+      <div class="sync-bar">
+        <div style="font-size:13px;">
+          <strong>Sync Status:</strong>
+          <span id="syncSummaryText">All partnership records are synced.</span>
+          <div class="helper-text" style="margin-top:2px;">
+            Offline changes stay saved on your phone and are marked <strong>Saved locally (Pending sync)</strong>—never shown as Synced until synced online.
+          </div>
+        </div>
+        <button type="button" id="btnSyncPartners" class="btn-success btn-sm" onclick="syncPendingChanges()">
+          Sync Pending Changes
+        </button>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: Add / Update Partnership Form -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title" id="partnerFormTitle">Add Simulated Partnership</h2>
+            <span class="badge badge-sim">SIMULATED ONLY</span>
+          </div>
+
+          <div class="notice-warn">
+            <strong>Disclaimer:</strong> Use simulated/sample organisations only. Setting a reminder or status does <strong>not</strong> claim a real conversation happened.
+          </div>
+
+          <div id="editingBanner" class="notice-info hidden">
+            Editing: <strong id="editingOrgName"></strong>
+            <button type="button" class="btn-secondary btn-xs" style="margin-left:8px;" onclick="cancelPartnerEdit()">Cancel Edit</button>
+          </div>
+
+          <input type="hidden" id="pEditId" value="" />
+
+          <div class="form-group">
+            <label for="pOrg">Organisation or Institution *</label>
+            <input type="text" id="pOrg" placeholder="e.g. [SIMULATED] Beacon Youth Trust" />
+          </div>
+
+          <div class="form-group">
+            <label for="pLocality">Target Locality</label>
+            <select id="pLocality"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="pOppType">Opportunity Type</label>
+            <select id="pOppType"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="pOpportunity">Opportunity Offered *</label>
+            <textarea id="pOpportunity" placeholder="e.g. Mentored 8-week vocational training &amp; internships"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="pStatus">Conversation Status (4 Agreed Stages) *</label>
+            <select id="pStatus">
+              <option value="identified">1. Identified</option>
+              <option value="contacted">2. Contacted</option>
+              <option value="in discussion">3. In Discussion</option>
+              <option value="partnered">4. Partnered</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="pReminderDate">Follow-Up Reminder Date *</label>
+            <input type="date" id="pReminderDate" />
+          </div>
+
+          <div class="form-group">
+            <label for="pReminderNote">Follow-Up Reminder Note (Simulated Planning Note)</label>
+            <input type="text" id="pReminderNote" placeholder="e.g. Simulated planning note: review outreach scope" />
+          </div>
+
+          <button type="button" class="btn-primary btn-block" onclick="savePartnershipForm()">
+            Save Partnership Entry Locally
+          </button>
+        </div>
+
+        <!-- Right: Partnership List, Stage Filters & Reminders Review -->
+        <div>
+          <!-- Follow-up Reminders Review Card -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Follow-Up Reminders Review</h2>
+              <span class="badge badge-type" id="reminderDueCountBadge">0 Due / Upcoming</span>
+            </div>
+            <div id="remindersReviewList"></div>
+          </div>
+
+          <!-- Partnership Pipeline List -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Partnership List (<span id="partnerCountLabel">0</span>)</h2>
+            </div>
+
+            <div class="filter-row" id="partnerStatusFilterBar"></div>
+            <div id="partnershipListContainer"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 2: FILTERS & GAPS (proj/TS5922 + proj/TS5923)               -->
+    <!-- =============================================================== -->
+    <section id="tab-gaps" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Locality Gaps &amp; Opportunity Filters</h2>
+          <button type="button" class="btn-warn btn-sm" onclick="resetGapFilters()">Reset Filters</button>
+        </div>
+
+        <div class="notice-info">
+          <strong>"No record found" ≠ "None exists":</strong> Missing opportunity types show <em>No record found</em> in sample data—not proof that zero providers exist.
+        </div>
+
+        <div class="filter-row" id="oppFilterBar"></div>
+        <div class="filter-row">
+          <button type="button" id="btnOnlyNoReach" class="filter-btn" onclick="toggleNoReachOnly()">
+            No Recorded Programme Reach Only
+          </button>
+        </div>
+      </div>
+
+      <div id="localityGapCards"></div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 3: MAP VIEW (TASK 2 + REACH GAP OVERLAY)                    -->
+    <!-- =============================================================== -->
+    <section id="tab-map" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Resource &amp; Reach Gap Map</h2>
+          <button type="button" id="btnToggleFallback" class="btn-secondary btn-sm" onclick="toggleFallbackMap()">
+            Fallback Map
+          </button>
+        </div>
+
+        <div class="map-box">
+          <div id="leafletMap"></div>
+          <svg id="schematicMap" class="hidden" viewBox="0 0 400 310" aria-label="Fallback Schematic Map"></svg>
+          <div class="map-legend">
+            <span class="legend-item"><span class="dot" style="background:#0f62fe;"></span> Sample Centre (C)</span>
+            <span class="legend-item"><span class="dot" style="background:#0e7490;"></span> Simulated Resource</span>
+            <span class="legend-item"><span class="dot" style="background:#dc2626;"></span> No Recorded Programme Reach</span>
+            <span id="osmAttr" class="helper-text" style="margin:0;">
+              Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
+            </span>
+          </div>
+        </div>
+        <div id="mapInspector" class="helper-text" style="margin-top:8px;">Tap any marker or reach-gap ring to inspect.</div>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- TAB 4: ADD RESOURCES & COUNTS (TASK 2/3)                        -->
+    <!-- =============================================================== -->
+    <section id="tab-data" class="tab-panel hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Add Simulated Resource</h2>
+            <span class="badge badge-sim">PLACEHOLDER ONLY</span>
+          </div>
+          <div class="form-group">
+            <label for="resNameInput">Resource Name *</label>
+            <input type="text" id="resNameInput" placeholder="e.g. [SIMULATED] South Vocational Hub" />
+          </div>
+          <div class="form-group">
+            <label for="resTypeInput">Opportunity Type *</label>
+            <select id="resTypeInput"></select>
+          </div>
+          <div class="form-group">
+            <label for="resLocalityInput">Sample Locality *</label>
+            <select id="resLocalityInput"></select>
+          </div>
+          <div class="form-group">
+            <label for="resOffersInput">What They Offer *</label>
+            <input type="text" id="resOffersInput" placeholder="e.g. Vocational training &amp; mentorship" />
+          </div>
+          <div class="form-group">
+            <label for="resReachInput">Recorded Programme Reach?</label>
+            <select id="resReachInput">
+              <option value="yes">Yes — Programme reach recorded</option>
+              <option value="no">No — No recorded programme reach</option>
+            </select>
+          </div>
+          <button type="button" class="btn-primary btn-block" onclick="addResourceEntry()">Save Resource Locally</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Record Anonymous Youth Count</h2>
+          </div>
+          <div class="notice-danger">
+            Aggregate counts by locality only. Never enter names, phone numbers, or addresses.
+          </div>
+          <div class="form-group">
+            <label for="ycLocalitySelect">Sample Locality *</label>
+            <select id="ycLocalitySelect"></select>
+          </div>
+          <div class="form-group">
+            <label for="ycCountInput">Aggregate Youth Count *</label>
+            <input type="number" id="ycCountInput" min="1" max="5000" placeholder="e.g. 18" />
+          </div>
+          <button type="button" class="btn-primary btn-block" onclick="addYouthCountEntry()">Save Count Locally</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav" aria-label="Prototype Navigation">
+    <button type="button" class="nav-btn active" data-tab="partners" onclick="switchTab('partners')">
+      <span class="nav-icon">🤝</span>
+      <span>Partnerships</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="gaps" onclick="switchTab('gaps')">
+      <span class="nav-icon">📊</span>
+      <span>Filters &amp; Gaps</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="map" onclick="switchTab('map')">
+      <span class="nav-icon">🗺️</span>
+      <span>Map View</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="data" onclick="switchTab('data')">
+      <span class="nav-icon">📝</span>
+      <span>Add Data</span>
+    </button>
+  </nav>
+
+  <script>
+    /*****************************************************************
+     * TASK 4 — SUBTASK: Build the partnership tracker (proj/TS5924)
+     * - 4 agreed stages: identified, contacted, in discussion, partnered
+     * - Follow-up reminder date & note + review strip
+     * - Phone-friendly edits & quick stage changes
+     * - Honest offline sync status: changes stay "Saved locally (Pending sync)"
+     *   or "Waiting to sync" until explicitly synced while online!
+     *****************************************************************/
+
+    const DB_NAME = "Task4PartnershipTrackerDB_v1";
+    const DB_VER = 1;
+    const STORE = "state";
+    const LS_KEY = "Task4PartnershipTrackerLS_v1";
+
+    const STAGES = ["identified", "contacted", "in discussion", "partnered"];
+    const STAGE_LABELS = {
+      "identified": "Identified",
+      "contacted": "Contacted",
+      "in discussion": "In Discussion",
+      "partnered": "Partnered"
+    };
+
+    const RESOURCE_TYPES = [
+      "Education",
+      "Life Skills",
+      "Vocational Training",
+      "Internships",
+      "Employment"
+    ];
+
+    function createInitialData() {
+      return {
+        id: "singleton",
+        simulatedOffline: false,
+        centre: {
+          name: "[SIMULATED] Sample Thriving Centre",
+          lat: 12.9716,
+          lng: 77.5946,
+          radiusKm: 9.0
+        },
+        gapRule: {
+          minYouthForGap: 15,
+          maxResourcesForGap: 1,
+          nearbyKm: 3.0,
+          privacyThreshold: 5
+        },
+        localities: [
+          { id: "loc-a", name: "Ward A — Central Market (Simulated)", lat: 12.9750, lng: 77.5950, programmeReachRecorded: true },
+          { id: "loc-b", name: "Ward B — North Colony (Simulated)", lat: 13.0050, lng: 77.6020, programmeReachRecorded: false },
+          { id: "loc-c", name: "Ward C — East Industrial (Simulated)", lat: 12.9720, lng: 77.6480, programmeReachRecorded: true },
+          { id: "loc-d", name: "Ward D — South Settlement (Simulated)", lat: 12.9260, lng: 77.5920, programmeReachRecorded: false },
+          { id: "loc-e", name: "Ward E — West Outskirts (Simulated)", lat: 12.9620, lng: 77.5280, programmeReachRecorded: false }
+        ],
+        youthCounts: [
+          { id: "yc-1", localityId: "loc-a", count: 24, syncStatus: "Synced" },
+          { id: "yc-2", localityId: "loc-b", count: 18, syncStatus: "Synced" },
+          { id: "yc-3", localityId: "loc-c", count: 11, syncStatus: "Synced" },
+          { id: "yc-4", localityId: "loc-d", count: 27, syncStatus: "Synced" },
+          { id: "yc-5", localityId: "loc-e", count: 3, syncStatus: "Synced" }
+        ],
+        resources: [
+          { id: "r-1", name: "[SIMULATED] Central Bridge Study Space", type: "Education", localityId: "loc-a", lat: 12.9770, lng: 77.5920, offers: "After-school tutoring & bridge classes", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-2", name: "[SIMULATED] City Youth Life-Skills Hub", type: "Life Skills", localityId: "loc-a", lat: 12.9710, lng: 77.6010, offers: "Confidence & communication clubs", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-3", name: "[SIMULATED] Central Career Connect", type: "Employment", localityId: "loc-a", lat: 12.9680, lng: 77.5890, offers: "CV clinics & job matching", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-4", name: "[SIMULATED] East Vocational Training Cell", type: "Vocational Training", localityId: "loc-c", lat: 12.9740, lng: 77.6450, offers: "Tailoring & electronics vocational training", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-5", name: "[SIMULATED] North Edge Internship Desk", type: "Internships", localityId: "loc-b", lat: 13.0080, lng: 77.6060, offers: "Short retail internships", reachRecorded: false, syncStatus: "Synced" }
+        ],
+        partnerships: [
+          {
+            id: "part-1",
+            organisation: "[SIMULATED] Sunrise Skill Foundation",
+            localityId: "loc-d",
+            opportunityType: "Life Skills",
+            opportunity: "Bridge education & life-skills workshops for Ward D youth",
+            status: "identified",
+            reminderDate: "2026-12-26",
+            reminderNote: "Simulated planning note: prepare introductory brief",
+            syncStatus: "Synced",
+            updatedAt: "2026-12-20T10:00:00Z"
+          },
+          {
+            id: "part-2",
+            organisation: "[SIMULATED] Horizon Polytechnic Cell",
+            localityId: "loc-b",
+            opportunityType: "Vocational Training",
+            opportunity: "Short-term electrical and computer hardware courses",
+            status: "contacted",
+            reminderDate: "2026-12-25",
+            reminderNote: "Simulated planning note: check training schedule availability",
+            syncStatus: "Synced",
+            updatedAt: "2026-12-22T11:30:00Z"
+          },
+          {
+            id: "part-3",
+            organisation: "[SIMULATED] Metro Logistics Guild",
+            localityId: "loc-c",
+            opportunityType: "Internships",
+            opportunity: "Paid 3-month mentored internships for ages 18–22",
+            status: "in discussion",
+            reminderDate: "2026-12-28",
+            reminderNote: "Simulated planning note: review youth safety guidelines",
+            syncStatus: "Synced",
+            updatedAt: "2026-12-23T14:00:00Z"
+          },
+          {
+            id: "part-4",
+            organisation: "[SIMULATED] Community Library Trust",
+            localityId: "loc-a",
+            opportunityType: "Education",
+            opportunity: "Evening study space & digital access desk",
+            status: "partnered",
+            reminderDate: "2027-01-05",
+            reminderNote: "Simulated planning note: quarterly review check-in",
+            syncStatus: "Synced",
+            updatedAt: "2026-12-24T09:00:00Z"
+          }
+        ]
+      };
+    }
+
+    let appState = createInitialData();
+    let activeTab = "partners";
+    let partnerStageFilter = "all";
+    let selectedOppType = "All";
+    let onlyNoReach = false;
+    let useFallbackMap = !window.L || !navigator.onLine;
+    let leafletMap = null;
+    let leafletLayer = null;
+
+    /* ---------------- INDEXEDDB + LOCALSTORAGE ---------------- */
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(); return; }
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadData() {
+      try {
+        const db = await openDB();
+        const saved = await new Promise((res, rej) => {
+          const r = db.transaction(STORE, "readonly").objectStore(STORE).get("singleton");
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+        if (saved) { appState = saved; return; }
+      } catch (_) {}
+      try {
+        const ls = localStorage.getItem(LS_KEY);
+        if (ls) appState = JSON.parse(ls);
+      } catch (_) {}
+    }
+
+    async function saveData() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(appState)); } catch (_) {}
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const r = db.transaction(STORE, "readwrite").objectStore(STORE).put(appState);
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function isOnlineNow() {
+      return navigator.onLine && !appState.simulatedOffline;
+    }
+
+    function getLocalityName(id) {
+      return (appState.localities.find(l => l.id === id) || appState.localities[0]).name;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /* ---------------- CONNECTIVITY & HONEST SYNC LOGIC ---------------- */
+    async function toggleOfflineMode() {
+      appState.simulatedOffline = !appState.simulatedOffline;
+      await saveData();
+      renderAll();
+    }
+
+    function countPendingSync() {
+      return [
+        ...appState.partnerships,
+        ...appState.resources,
+        ...appState.youthCounts
+      ].filter(item => item.syncStatus && item.syncStatus !== "Synced").length;
+    }
+
+    // Never mark entries as Synced unless currently online AND sync succeeds
+    async function syncPendingChanges() {
+      const pending = countPendingSync();
+      if (!isOnlineNow()) {
+        alert("Device is currently Offline. All saved changes remain retained in local storage for later sync.");
+        return;
+      }
+      if (pending === 0) {
+        alert("All records are already synced.");
+        return;
+      }
+      appState.partnerships.forEach(p => { p.syncStatus = "Synced"; });
+      appState.resources.forEach(r => { r.syncStatus = "Synced"; });
+      appState.youthCounts.forEach(y => { y.syncStatus = "Synced"; });
+      await saveData();
+      renderAll();
+      alert(`Synced ${pending} pending change(s).`);
+    }
+
+    function renderConnectivityBar() {
+      const online = isOnlineNow();
+      const btn = document.getElementById("btnConnToggle");
+      btn.className = "pill " + (online ? "pill-online" : "pill-offline");
+      document.getElementById("connText").textContent = appState.simulatedOffline
+        ? "Offline (Simulated)"
+        : (navigator.onLine ? "Online" : "Offline");
+
+      const pending = countPendingSync();
+      document.getElementById("headerPendingCount").textContent = pending;
+
+      const syncSummary = document.getElementById("syncSummaryText");
+      const syncBtn = document.getElementById("btnSyncPartners");
+      if (pending > 0) {
+        syncSummary.innerHTML = `<span style="color:#b91c1c; font-weight:700;">${pending} local change(s) pending sync</span> (not shown as synced until synced online).`;
+        syncBtn.disabled = !online;
+        syncBtn.textContent = online ? `Sync ${pending} Pending Change(s)` : "Offline — Retained Locally";
+      } else {
+        syncSummary.textContent = "All partnership records are synced.";
+        syncBtn.disabled = true;
+        syncBtn.textContent = "All Synced";
+      }
+    }
+
+    /* ---------------- PARTNERSHIP TRACKER (proj/TS5924) ---------------- */
+    function setPartnerFilter(stage) {
+      partnerStageFilter = stage;
+      renderPartnershipTracker();
+    }
+
+    async function savePartnershipForm() {
+      const editId = document.getElementById("pEditId").value;
+      const rawOrg = document.getElementById("pOrg").value.trim();
+      const localityId = document.getElementById("pLocality").value;
+      const opportunityType = document.getElementById("pOppType").value;
+      const opportunity = document.getElementById("pOpportunity").value.trim();
+      const status = document.getElementById("pStatus").value;
+      const reminderDate = document.getElementById("pReminderDate").value;
+      const reminderNote = document.getElementById("pReminderNote").value.trim();
+
+      if (!rawOrg || !opportunity || !reminderDate) {
+        alert("Please fill in Organisation/Institution, Opportunity Offered, and Follow-Up Reminder Date.");
+        return;
+      }
+
+      const org = rawOrg.toUpperCase().includes("SIMULATED") ? rawOrg : `[SIMULATED] ${rawOrg}`;
+      // Honest sync status: never mark as Synced on save; retain for sync!
+      const nextSyncStatus = isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)";
+
+      if (editId) {
+        const idx = appState.partnerships.findIndex(p => p.id === editId);
+        if (idx >= 0) {
+          appState.partnerships[idx] = {
+            ...appState.partnerships[idx],
+            organisation: org,
+            localityId,
+            opportunityType,
+            opportunity,
+            status,
+            reminderDate,
+            reminderNote: reminderNote || "Simulated planning note (no real conversation claimed)",
+            syncStatus: nextSyncStatus,
+            updatedAt: new Date().toISOString()
+          };
+        }
+      } else {
+        appState.partnerships.unshift({
+          id: "part-" + Date.now(),
+          organisation: org,
+          localityId,
+          opportunityType,
+          opportunity,
+          status,
+          reminderDate,
+          reminderNote: reminderNote || "Simulated planning note (no real conversation claimed)",
+          syncStatus: nextSyncStatus,
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      cancelPartnerEdit();
+      await saveData();
+      renderAll();
+    }
+
+    function editPartnership(id) {
+      const p = appState.partnerships.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("pEditId").value = p.id;
+      document.getElementById("partnerFormTitle").textContent = "Update Partnership Entry";
+      document.getElementById("editingOrgName").textContent = p.organisation;
+      document.getElementById("editingBanner").classList.remove("hidden");
+
+      document.getElementById("pOrg").value = p.organisation;
+      document.getElementById("pLocality").value = p.localityId;
+      document.getElementById("pOppType").value = p.opportunityType || RESOURCE_TYPES[0];
+      document.getElementById("pOpportunity").value = p.opportunity;
+      document.getElementById("pStatus").value = p.status;
+      document.getElementById("pReminderDate").value = p.reminderDate || "";
+      document.getElementById("pReminderNote").value = p.reminderNote || "";
+
+      renderPartnershipTracker();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelPartnerEdit() {
+      document.getElementById("pEditId").value = "";
+      document.getElementById("partnerFormTitle").textContent = "Add Simulated Partnership";
+      document.getElementById("editingBanner").classList.add("hidden");
+      document.getElementById("pOrg").value = "";
+      document.getElementById("pOpportunity").value = "";
+      document.getElementById("pStatus").value = "identified";
+      document.getElementById("pReminderDate").value = "";
+      document.getElementById("pReminderNote").value = "";
+      renderPartnershipTracker();
+    }
+
+    // One-tap status progression directly on phone cards
+    async function quickChangeStage(partnerId, newStage) {
+      const p = appState.partnerships.find(x => x.id === partnerId);
+      if (!p || p.status === newStage) return;
+      p.status = newStage;
+      p.syncStatus = isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)";
+      p.updatedAt = new Date().toISOString();
+      await saveData();
+      renderAll();
+    }
+
+    function getReminderUrgency(dateStr) {
+      if (!dateStr) return { label: "No date", cls: "badge-missing" };
+      const today = new Date().toISOString().slice(0, 10);
+      if (dateStr < today) return { label: "Overdue (Review)", cls: "badge-gap" };
+      if (dateStr === today) return { label: "Due Today", cls: "badge-waiting" };
+      const diffDays = Math.ceil((new Date(dateStr) - new Date(today)) / 86400000);
+      if (diffDays <= 5) return { label: `In ${diffDays}d`, cls: "badge-waiting" };
+      return { label: "Scheduled", cls: "badge-ok" };
+    }
+
+    function renderPartnershipTracker() {
+      // Reminders Review (sorted earliest date first)
+      const sortedReminders = [...appState.partnerships]
+        .filter(p => p.reminderDate)
+        .sort((a, b) => a.reminderDate.localeCompare(b.reminderDate));
+
+      const today = new Date().toISOString().slice(0, 10);
+      const dueSoonCount = sortedReminders.filter(p => {
+        const diff = Math.ceil((new Date(p.reminderDate) - new Date(today)) / 86400000);
+        return diff <= 5;
+      }).length;
+      document.getElementById("reminderDueCountBadge").textContent = `${dueSoonCount} Due / Upcoming`;
+
+      document.getElementById("remindersReviewList").innerHTML = sortedReminders.slice(0, 4).map(p => {
+        const urg = getReminderUrgency(p.reminderDate);
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px;">
+            <div>
+              <strong>${escapeHtml(p.organisation)}</strong><br/>
+              <span class="helper-text">${escapeHtml(p.reminderDate)} — ${escapeHtml(p.reminderNote)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              <span class="badge ${urg.cls}">${urg.label}</span>
+              <button type="button" class="btn-secondary btn-xs" onclick="editPartnership('${p.id}')">Edit</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<p class="helper-text">No reminders scheduled.</p>`;
+
+      // Status Filter Bar
+      const filterBar = document.getElementById("partnerStatusFilterBar");
+      const filterOpts = ["all", ...STAGES];
+      filterBar.innerHTML = filterOpts.map(st => {
+        const cnt = st === "all"
+          ? appState.partnerships.length
+          : appState.partnerships.filter(p => p.status === st).length;
+        const label = st === "all" ? `All (${cnt})` : `${STAGE_LABELS[st]} (${cnt})`;
+        return `
+          <button type="button" class="filter-btn ${partnerStageFilter === st ? "active" : ""}"
+            onclick="setPartnerFilter('${st}')">${label}</button>
+        `;
+      }).join("");
+
+      const visiblePartners = partnerStageFilter === "all"
+        ? appState.partnerships
+        : appState.partnerships.filter(p => p.status === partnerStageFilter);
+
+      document.getElementById("partnerCountLabel").textContent = visiblePartners.length;
+      const activeEditId = document.getElementById("pEditId").value;
+
+      const listEl = document.getElementById("partnershipListContainer");
+      if (!visiblePartners.length) {
+        listEl.innerHTML = `<p class="helper-text">No partnership entries in this stage.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = visiblePartners.map(p => {
+        const stCls = "st-" + p.status.replace(/\s+/g, "-");
+        const isSynced = p.syncStatus === "Synced";
+        const urg = getReminderUrgency(p.reminderDate);
+
+        return `
+          <div class="partner-card ${activeEditId === p.id ? "editing" : ""}">
+            <div class="partner-top">
+              <strong style="font-size:15px;">${escapeHtml(p.organisation)}</strong>
+              <div>
+                <span class="badge ${stCls}">${escapeHtml(STAGE_LABELS[p.status])}</span>
+                <span class="badge ${isSynced ? "badge-ok" : "badge-local"}">${escapeHtml(p.syncStatus)}</span>
+              </div>
+            </div>
+
+            <div class="helper-text" style="color:var(--text); font-size:13px;">
+              <strong>Locality:</strong> ${escapeHtml(getLocalityName(p.localityId))}
+              ${p.opportunityType ? ` • <span class="badge badge-type">${escapeHtml(p.opportunityType)}</span>` : ""}
+            </div>
+            <div class="helper-text" style="color:var(--text); font-size:13px;">
+              <strong>Opportunity Offered:</strong> ${escapeHtml(p.opportunity)}
+            </div>
+
+            <!-- Phone-Friendly 4-Stage Quick Switcher -->
+            <div class="stage-bar" role="group" aria-label="Change conversation status">
+              ${STAGES.map(st => `
+                <button type="button" class="stage-btn ${p.status === st ? "active" : ""}"
+                  onclick="quickChangeStage('${p.id}', '${st}')">
+                  ${STAGE_LABELS[st]}
+                </button>
+              `).join("")}
+            </div>
+
+            <div class="reminder-box">
+              <strong>Follow-up Reminder:</strong> ${escapeHtml(p.reminderDate || "Not set")}
+              <span class="badge ${urg.cls}" style="margin-left:4px;">${urg.label}</span><br/>
+              <span class="helper-text">${escapeHtml(p.reminderNote)}</span>
+            </div>
+
+            <div style="margin-top:8px;">
+              <button type="button" class="btn-secondary btn-sm" onclick="editPartnership('${p.id}')">
+                Edit Entry &amp; Reminder
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* ---------------- GAP VIEW & MAP (FROM PREVIOUS SUBTASKS) ---------------- */
+    function evaluateLocalities() {
+      const rule = appState.gapRule;
+      return appState.localities.map(loc => {
+        const rawYouth = appState.youthCounts
+          .filter(y => y.localityId === loc.id)
+          .reduce((sum, y) => sum + Number(y.count), 0);
+        const suppressed = rawYouth > 0 && rawYouth < rule.privacyThreshold;
+        const nearbyResources = appState.resources.filter(r =>
+          r.localityId === loc.id || haversineKm(loc.lat, loc.lng, r.lat, r.lng) <= rule.nearbyKm
+        );
+        const hasReach = loc.programmeReachRecorded || nearbyResources.some(r => r.reachRecorded === true);
+        const reachGap = !hasReach;
+        const youthResourceGap = !suppressed && rawYouth >= rule.minYouthForGap && nearbyResources.length <= rule.maxResourcesForGap;
+        const typeCounts = {};
+        RESOURCE_TYPES.forEach(t => { typeCounts[t] = nearbyResources.filter(r => r.type === t); });
+
+        return {
+          locality: loc, rawYouth, suppressed, visibleYouth: suppressed ? null : rawYouth,
+          nearbyResources, typeCounts, hasReach, reachGap, youthResourceGap,
+          isHighlighted: reachGap || youthResourceGap
+        };
+      });
+    }
+
+    function selectOppFilter(type) { selectedOppType = type; renderGapsView(); }
+    function toggleNoReachOnly() { onlyNoReach = !onlyNoReach; renderGapsView(); }
+    function resetGapFilters() { selectedOppType = "All"; onlyNoReach = false; renderGapsView(); }
+
+    function renderGapsView() {
+      const r = appState.gapRule;
+      document.getElementById("oppFilterBar").innerHTML = ["All", ...RESOURCE_TYPES].map(t => `
+        <button type="button" class="filter-btn ${selectedOppType === t ? "active" : ""}"
+          onclick="selectOppFilter('${t}')">${t === "All" ? "All Types" : t}</button>
+      `).join("");
+      document.getElementById("btnOnlyNoReach").classList.toggle("reach-active", onlyNoReach);
+
+      const evals = evaluateLocalities().filter(ev => !onlyNoReach || ev.reachGap);
+      document.getElementById("localityGapCards").innerHTML = evals.map(ev => {
+        const youthText = ev.suppressed ? `Suppressed (< ${r.privacyThreshold})` : String(ev.visibleYouth);
+        const matching = selectedOppType === "All" ? ev.nearbyResources : (ev.typeCounts[selectedOppType] || []);
+        const typePills = RESOURCE_TYPES.map(t =>
+          (ev.typeCounts[t] || []).length > 0
+            ? `<span class="badge badge-ok">✓ ${t} (${ev.typeCounts[t].length})</span>`
+            : `<span class="badge badge-missing">○ ${t}: No record found</span>`
+        ).join(" ");
+
+        return `
+          <div class="locality-card ${ev.isHighlighted ? "highlighted" : ""}">
+            <div class="partner-top">
+              <strong>${escapeHtml(ev.locality.name)}</strong>
+              <div>
+                ${ev.reachGap ? `<span class="badge badge-gap">No Recorded Reach</span>` : `<span class="badge badge-ok">Reach Recorded</span>`}
+                ${ev.youthResourceGap ? `<span class="badge badge-gap">Youth / Resource Gap</span>` : ""}
+              </div>
+            </div>
+            <div class="metrics-strip">
+              <div class="metric-pill">Youth Count <span class="metric-val">${escapeHtml(youthText)}</span></div>
+              <div class="metric-pill">Resources <span class="metric-val">${ev.nearbyResources.length}</span></div>
+              <div class="metric-pill">Reach <span class="metric-val">${ev.hasReach ? "Recorded" : "None"}</span></div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;">${typePills}</div>
+            <div class="basis-box">
+              <strong>Basis:</strong> ${matching.length ? `${matching.length} matching local resource(s) within ${r.nearbyKm} km.` : "No record found in sample data for selected type (does not confirm none exists)."}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleFallbackMap() {
+      if (useFallbackMap && (!window.L || !navigator.onLine)) {
+        alert("Web map unavailable offline; staying on Fallback Schematic Map.");
+        return;
+      }
+      useFallbackMap = !useFallbackMap;
+      renderMap();
+    }
+
+    function renderMap() {
+      const btnFb = document.getElementById("btnToggleFallback");
+      const leafletEl = document.getElementById("leafletMap");
+      const svgEl = document.getElementById("schematicMap");
+      const osmAttr = document.getElementById("osmAttr");
+      const evals = evaluateLocalities();
+
+      if (useFallbackMap || !window.L) {
+        btnFb.textContent = "Fallback Map: ON";
+        btnFb.className = "btn-warn btn-sm";
+        leafletEl.classList.add("hidden"); osmAttr.classList.add("hidden"); svgEl.classList.remove("hidden");
+        renderSchematicMap(appState.resources, evals);
+      } else {
+        btnFb.textContent = "Fallback Map: OFF";
+        btnFb.className = "btn-secondary btn-sm";
+        svgEl.classList.add("hidden"); leafletEl.classList.remove("hidden"); osmAttr.classList.remove("hidden");
+        renderLeafletMap(appState.resources, evals);
+      }
+    }
+
+    function renderLeafletMap(resList, evals) {
+      const c = appState.centre;
+      if (!leafletMap) {
+        leafletMap = L.map("leafletMap").setView([c.lat, c.lng], 12);
+        const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors", maxZoom: 19
+        }).addTo(leafletMap);
+        tiles.on("tileerror", () => { useFallbackMap = true; renderMap(); });
+        leafletLayer = L.layerGroup().addTo(leafletMap);
+      }
+      setTimeout(() => {
+        leafletMap.invalidateSize();
+        leafletLayer.clearLayers();
+        L.circle([c.lat, c.lng], { radius: c.radiusKm * 1000, color: "#0f62fe", fillOpacity: 0.06, weight: 2 }).addTo(leafletLayer);
+        const cIcon = L.divIcon({ className: "", html: `<div class="centre-pin">C</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+        L.marker([c.lat, c.lng], { icon: cIcon }).addTo(leafletLayer).bindTooltip(c.name);
+        evals.forEach(ev => {
+          if (!ev.reachGap) return;
+          L.circle([ev.locality.lat, ev.locality.lng], { radius: 1500, color: "#dc2626", fillColor: "#dc2626", fillOpacity: 0.16, dashArray: "5,4" }).addTo(leafletLayer);
+        });
+        resList.forEach((res, idx) => {
+          const icon = L.divIcon({ className: "", html: `<div class="custom-pin" style="background:#0e7490;">${idx + 1}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] });
+          L.marker([res.lat, res.lng], { icon }).addTo(leafletLayer).bindTooltip(`${res.name} (${res.type})`);
+        });
+      }, 60);
+    }
+
+    function renderSchematicMap(resList, evals) {
+      const svg = document.getElementById("schematicMap");
+      const cx = 200, cy = 155, scale = 11.5;
+      const toXY = (lat, lng) => ({
+        x: Math.max(22, Math.min(378, cx + ((lng - appState.centre.lng) * 111 * Math.cos(appState.centre.lat * Math.PI / 180)) * scale)),
+        y: Math.max(22, Math.min(284, cy - ((lat - appState.centre.lat) * 111) * scale))
+      });
+      let out = `<rect width="400" height="310" fill="#eef4f8"/><circle cx="${cx}" cy="${cy}" r="${appState.centre.radiusKm * scale}" fill="rgba(15,98,254,0.06)" stroke="#0f62fe" stroke-width="2" stroke-dasharray="5 4"/>`;
+      evals.forEach(ev => {
+        const p = toXY(ev.locality.lat, ev.locality.lng);
+        if (ev.reachGap) out += `<circle cx="${p.x}" cy="${p.y}" r="24" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+        out += `<text x="${p.x}" y="${p.y + 18}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#334155">${escapeHtml(ev.locality.name.split("—")[0].trim())}</text>`;
+      });
+      resList.forEach((res, idx) => {
+        const p = toXY(res.lat, res.lng);
+        out += `<circle cx="${p.x}" cy="${p.y}" r="10" fill="#0e7490" stroke="#fff" stroke-width="2"/><text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${idx + 1}</text>`;
+      });
+      out += `<circle cx="${cx}" cy="${cy}" r="10" fill="#0f62fe" stroke="#fff" stroke-width="2.5"/><text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">C</text>`;
+      svg.innerHTML = out;
+    }
+
+    /* ---------------- ADD DATA TAB (TASK 2/3) ---------------- */
+    function populateSelects() {
+      const locHtml = appState.localities.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join("");
+      ["pLocality", "resLocalityInput", "ycLocalitySelect"].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = locHtml;
+        if (prev) el.value = prev;
+      });
+      const typeHtml = RESOURCE_TYPES.map(t => `<option value="${t}">${t}</option>`).join("");
+      ["pOppType", "resTypeInput"].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = typeHtml;
+        if (prev) el.value = prev;
+      });
+    }
+
+    async function addResourceEntry() {
+      const rawName = document.getElementById("resNameInput").value.trim();
+      const type = document.getElementById("resTypeInput").value;
+      const localityId = document.getElementById("resLocalityInput").value;
+      const offers = document.getElementById("resOffersInput").value.trim();
+      const reachRecorded = document.getElementById("resReachInput").value === "yes";
+      if (!rawName || !offers) { alert("Please complete Name and What They Offer."); return; }
+
+      const loc = appState.localities.find(l => l.id === localityId) || appState.localities[0];
+      appState.resources.push({
+        id: "r-" + Date.now(),
+        name: rawName.toUpperCase().includes("SIMULATED") ? rawName : `[SIMULATED] ${rawName}`,
+        type, localityId,
+        lat: Number((loc.lat + (Math.random() - 0.5) * 0.01).toFixed(5)),
+        lng: Number((loc.lng + (Math.random() - 0.5) * 0.01).toFixed(5)),
+        offers, reachRecorded,
+        syncStatus: isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)"
+      });
+      if (reachRecorded) loc.programmeReachRecorded = true;
+      document.getElementById("resNameInput").value = "";
+      document.getElementById("resOffersInput").value = "";
+      await saveData();
+      renderAll();
+      alert("Saved locally for later sync.");
+    }
+
+    async function addYouthCountEntry() {
+      const localityId = document.getElementById("ycLocalitySelect").value;
+      const count = parseInt(document.getElementById("ycCountInput").value, 10);
+      if (!count || count < 1) { alert("Enter a valid positive count."); return; }
+      appState.youthCounts.push({
+        id: "yc-" + Date.now(), localityId, count,
+        syncStatus: isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)"
+      });
+      document.getElementById("ycCountInput").value = "";
+      await saveData();
+      renderAll();
+      alert("Saved locally for later sync.");
+    }
+
+    /* ---------------- NAVIGATION & INIT ---------------- */
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById("tab-" + tab)?.classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      if (tab === "map") renderMap();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function resetDemoState() {
+      if (!confirm("Reset sample partnerships, gaps, and resources to default?")) return;
+      appState = createInitialData();
+      cancelPartnerEdit();
+      await saveData();
+      renderAll();
+    }
+
+    function renderAll() {
+      populateSelects();
+      renderConnectivityBar();
+      renderPartnershipTracker();
+      renderGapsView();
+      if (activeTab === "map") renderMap();
+    }
+
+    window.addEventListener("online", renderConnectivityBar);
+    window.addEventListener("offline", renderConnectivityBar);
+
+    (async function init() {
+      await loadData();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
