@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Task 5 Prototype — Centre-Team &amp; Admin Demo Sign-In (Simulated)</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #d8e0ea;
+      --text: #16202a;
+      --muted: #526173;
+      --primary: #0f62fe;
+      --primary-dark: #0043ce;
+      --primary-soft: #edf4ff;
+      --admin: #6d28d9;
+      --admin-soft: #f5f3ff;
+      --warn-bg: #fff8e1;
+      --warn-border: #f59e0b;
+      --warn-text: #78350f;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 15px;
+      padding-bottom: 84px;
+    }
+
+    .sim-banner {
+      background: var(--warn-bg);
+      border-bottom: 2px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface-alt); color: var(--text);
+      min-height: 36px; cursor: pointer;
+    }
+    .pill-online { background: var(--success-soft); border-color: #86efac; color: var(--success); }
+    .pill-offline { background: var(--danger-soft); border-color: #fca5a5; color: var(--danger); }
+    .pill-team { background: var(--primary-soft); border-color: #bfdbfe; color: var(--primary-dark); cursor: default; }
+    .pill-admin { background: var(--admin-soft); border-color: #ddd6fe; color: var(--admin); cursor: default; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 12px; }
+
+    /* Sign-In Screen */
+    .auth-wrapper {
+      max-width: 560px;
+      margin: 16px auto;
+    }
+
+    .role-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 12px;
+      background: var(--surface-alt);
+    }
+
+    /* 6-Step Main Journey Strip */
+    .journey-bar {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .journey-label {
+      font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    }
+    .journey-steps { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+    .step-chip {
+      flex: 0 0 auto; min-height: 38px; padding: 6px 11px; font-size: 12.5px; font-weight: 700;
+      border-radius: 8px; border: 1.5px solid var(--border); background: var(--surface-alt); color: var(--muted); cursor: pointer;
+    }
+    .step-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .step-chip.visited:not(.active) { background: var(--success-soft); border-color: #86efac; color: var(--success); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 820px) { .grid-2 { grid-template-columns: 1fr 1fr; align-items: start; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 8px; margin-bottom: 10px;
+    }
+    .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+
+    .form-group { margin-bottom: 11px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .helper-text { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%; min-height: 44px; padding: 9px 12px;
+      border: 1.5px solid #cbd5e1; border-radius: 10px;
+      font-size: 15px; font-family: inherit; background: #fff; color: var(--text);
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+
+    button {
+      font-family: inherit; cursor: pointer; border-radius: 10px;
+      font-weight: 700; font-size: 14px; min-height: 44px; padding: 10px 14px;
+      border: 1px solid transparent; display: inline-flex;
+      align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-admin { background: var(--admin); color: #fff; }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fca5a5; }
+    .btn-sm { min-height: 38px; padding: 6px 11px; font-size: 13px; }
+    .btn-xs { min-height: 34px; padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+    .btn-block { width: 100%; }
+
+    .step-footer-nav {
+      display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; padding: 3px 8px;
+      border-radius: 6px; font-size: 11.5px; font-weight: 700;
+    }
+    .badge-sim { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #fcd34d; }
+    .badge-type { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-admin { background: var(--admin-soft); color: var(--admin); border: 1px solid #ddd6fe; }
+    .badge-ok { background: var(--success-soft); color: var(--success); border: 1px solid #86efac; }
+    .badge-gap { background: var(--danger-soft); color: var(--danger); border: 1px solid #fca5a5; }
+    .badge-suppressed { background: #f1f5f9; color: #334155; border: 1px dashed #64748b; }
+    .badge-local { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+    .badge-missing { background: #f8fafc; color: #475569; border: 1px dashed #94a3b8; }
+
+    .st-identified { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .st-contacted { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+    .st-in-discussion { background: #edf4ff; color: #0043ce; border: 1px solid #bfdbfe; }
+    .st-partnered { background: #f0fdf4; color: #15803d; border: 1px solid #86efac; }
+
+    .notice-info {
+      padding: 10px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px;
+      background: #ecfeff; border: 1px solid #a5f3fc; color: #164e63;
+    }
+    .notice-warn {
+      padding: 10px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px;
+      background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
+    }
+    .notice-danger {
+      padding: 9px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px;
+      background: var(--danger-soft); border: 1px solid #fca5a5; color: var(--danger);
+    }
+
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .filter-btn {
+      min-height: 38px; padding: 6px 11px; font-size: 12.5px;
+      border-radius: 999px; border: 1.5px solid var(--border);
+      background: var(--surface-alt); color: var(--text);
+    }
+    .filter-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .filter-btn.reach-active { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+
+    .item-card {
+      border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px; background: var(--surface-alt);
+    }
+    .item-card.highlighted { border-color: #dc2626; background: #fffafa; }
+    .item-card.selected { border-color: #f59e0b; background: #fffdf5; }
+
+    .detail-box {
+      border: 2px solid var(--primary); border-radius: 12px;
+      padding: 12px; background: var(--primary-soft); margin-top: 10px;
+    }
+
+    .metrics-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .metric-pill { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; font-size: 11.5px; }
+    .metric-val { display: block; font-size: 14px; font-weight: 800; margin-top: 2px; }
+
+    .stage-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin: 8px 0; }
+    @media (min-width: 480px) { .stage-bar { grid-template-columns: repeat(4, 1fr); } }
+    .stage-btn {
+      min-height: 36px; padding: 5px 6px; font-size: 11.5px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; color: var(--muted);
+    }
+    .stage-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .map-box { border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; background: #eef4f8; }
+    #leafletMap { width: 100%; height: 300px; z-index: 1; }
+    #schematicMap { width: 100%; height: auto; display: block; }
+    .custom-pin {
+      display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+      color: #fff; font-size: 11px; font-weight: 800; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    }
+    .custom-pin.selected { border: 3px solid #f59e0b; width: 30px; height: 30px; }
+    .centre-pin {
+      display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+      background: #0f62fe; color: #fff; font-size: 11.5px; font-weight: 900; border: 2.5px solid #fff;
+    }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 10px; background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(6, 1fr); z-index: 950;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .nav-btn {
+      min-height: 58px; padding: 6px 2px; border-radius: 0;
+      background: transparent; color: var(--muted);
+      font-size: 10.5px; font-weight: 700; flex-direction: column; gap: 2px; border: none;
+    }
+    .nav-btn.active { color: var(--primary); background: var(--primary-soft); border-top: 3px solid var(--primary); }
+    .nav-icon { font-size: 15px; line-height: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="sim-banner">
+    SIMULATED SAMPLE PROTOTYPE (Task 5 — Demo Sign-In &amp; Roles) — Simulated test accounts only. Not production security.
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <div class="brand-title">
+          Thriving Centre Prototype
+          <span class="badge badge-sim">SIMULATED</span>
+        </div>
+        <div class="brand-sub" id="headerSummary">
+          Demo Sign-In Ready • Select a test role to begin
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <span id="signedInRolePill" class="pill hidden"></span>
+
+        <button type="button" id="btnConnToggle" class="pill pill-online" onclick="toggleOfflineMode()">
+          <span>●</span>
+          <span id="connText">Online</span>
+        </button>
+
+        <button type="button" id="btnHeaderSync" class="pill hidden" onclick="syncPendingChanges()">
+          Pending: <strong id="headerPendingCount">0</strong>
+        </button>
+
+        <button type="button" id="btnSignOut" class="btn-danger btn-sm hidden" onclick="signOutDemo()">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- =============================================================== -->
+    <!-- DEMO SIGN-IN SCREEN (SEPARATE CENTRE-TEAM & ADMIN TEST ACCOUNTS) -->
+    <!-- =============================================================== -->
+    <section id="view-signin" class="auth-wrapper">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" style="font-size:18px;">Prototype Demo Sign-In</h2>
+          <span class="badge badge-sim">TEST ACCOUNTS ONLY</span>
+        </div>
+
+        <div class="notice-warn">
+          <strong>Not Production Security:</strong> These are simulated test accounts with a client-side <code>role</code> field for demonstrating the prototype. Do not enter real passwords or real personal credentials.
+        </div>
+
+        <!-- Option A: Quick 1-Tap Demo Role Cards -->
+        <div class="role-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            <strong>1. Centre Team (Test Account)</strong>
+            <span class="badge badge-type">centre-team@demo.test</span>
+          </div>
+          <p class="helper-text" style="color:var(--text); margin-bottom:8px;">
+            <strong>Role permissions:</strong> View Sample Centre (read-only), filter &amp; add/update simulated resources, enter area youth counts, review gaps, and record partnership follow-ups. <em>Admin-only centre setup is hidden.</em>
+          </p>
+          <button type="button" class="btn-primary btn-block" onclick="signInWithRole('centre_team', 'centre-team@demo.test')">
+            Sign In as Centre Team (Demo)
+          </button>
+        </div>
+
+        <div class="role-card" style="border-color:#ddd6fe; background:#faf8ff;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            <strong style="color:var(--admin);">2. Admin (Test Account)</strong>
+            <span class="badge badge-admin">admin@demo.test</span>
+          </div>
+          <p class="helper-text" style="color:var(--text); margin-bottom:8px;">
+            <strong>Role permissions:</strong> Full Centre Team views PLUS <strong>Admin-only Centre Setup</strong> (edit centre name, area, 8–10 km radius), adjust minimum youth display threshold, and reset sample data.
+          </p>
+          <button type="button" class="btn-admin btn-block" onclick="signInWithRole('admin', 'admin@demo.test')">
+            Sign In as Admin (Demo)
+          </button>
+        </div>
+
+        <!-- Option B: Explicit Test Account + Role Field Form -->
+        <details style="margin-top:8px;">
+          <summary style="font-size:13px; font-weight:700; cursor:pointer; color:var(--primary-dark);">
+            Or sign in using Test Account &amp; Role Selector
+          </summary>
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+            <div class="form-group">
+              <label for="loginTestAccount">Test Account Identifier (No real credentials)</label>
+              <input type="text" id="loginTestAccount" value="centre-team@demo.test" />
+            </div>
+            <div class="form-group">
+              <label for="loginRoleSelect">Demo Role Field</label>
+              <select id="loginRoleSelect" onchange="document.getElementById('loginTestAccount').value = this.value === 'admin' ? 'admin@demo.test' : 'centre-team@demo.test';">
+                <option value="centre_team">Centre Team (centre_team)</option>
+                <option value="admin">Admin (admin)</option>
+              </select>
+            </div>
+            <button type="button" class="btn-secondary btn-block" onclick="signInFromForm()">
+              Sign In with Selected Test Role
+            </button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- SIGNED-IN PROTOTYPE WORKSPACE                                   -->
+    <!-- =============================================================== -->
+    <div id="signedInWorkspace" class="hidden">
+
+      <!-- 6-STEP MAIN PROTOTYPE JOURNEY STRIP -->
+      <div class="journey-bar">
+        <div class="journey-label">
+          <span>Main Prototype Journey (<span id="journeyRoleText">Role</span>)</span>
+          <span id="journeyProgressLabel">Step 1 of 6</span>
+        </div>
+        <div class="journey-steps">
+          <button type="button" class="step-chip active" data-step="centre" onclick="goStep('centre')">1. Sample Centre</button>
+          <button type="button" class="step-chip" data-step="resources" onclick="goStep('resources')">2. View &amp; Filter Resources</button>
+          <button type="button" class="step-chip" data-step="editres" onclick="goStep('editres')">3. Add / Update Resource</button>
+          <button type="button" class="step-chip" data-step="youth" onclick="goStep('youth')">4. Area Youth Counts</button>
+          <button type="button" class="step-chip" data-step="gaps" onclick="goStep('gaps')">5. Gaps &amp; Opportunities</button>
+          <button type="button" class="step-chip" data-step="partners" onclick="goStep('partners')">6. Partnership Follow-Up</button>
+        </div>
+      </div>
+
+      <!-- STEP 1: SAMPLE CENTRE (ROLE-SCOPED: READ-ONLY FOR CENTRE TEAM, EDITABLE SETUP FOR ADMIN) -->
+      <section id="step-centre" class="step-panel">
+        <div class="grid-2">
+
+          <!-- CENTRE TEAM VIEW (NO ADMIN-ONLY CENTRE SETUP SHOWN) -->
+          <div id="centreTeamReadOnlyCard" class="card hidden">
+            <div class="card-header">
+              <h2 class="card-title">Step 1: Sample Centre Overview</h2>
+              <span class="badge badge-type">Centre Team View</span>
+            </div>
+
+            <div class="notice-info">
+              Signed in as <strong>Centre Team</strong>. You can view the sample centre configuration below and proceed to map, resource, youth-count, gap, and partnership actions. <em>Admin-only centre setup is restricted to the Admin role.</em>
+            </div>
+
+            <div class="item-card">
+              <div style="margin-bottom:6px;"><strong>Sample Centre:</strong> <span id="roCentreName"></span></div>
+              <div style="margin-bottom:6px;"><strong>Centre Area:</strong> <span id="roCentreArea"></span></div>
+              <div><strong>Service Radius:</strong> <span id="roCentreRadius"></span> km</div>
+            </div>
+
+            <button type="button" class="btn-primary btn-block" onclick="goStep('resources')">
+              Continue to Step 2 (View &amp; Filter Resources) →
+            </button>
+          </div>
+
+          <!-- ADMIN-ONLY CENTRE SETUP CARD (HIDDEN WHEN SIGNED IN AS CENTRE TEAM) -->
+          <div id="adminCentreSetupCard" class="card hidden">
+            <div class="card-header">
+              <h2 class="card-title">Step 1: Sample Centre Setup (Admin Only)</h2>
+              <span class="badge badge-admin">Admin Action</span>
+            </div>
+
+            <div class="form-group">
+              <label for="centreNameInput">Sample Centre Name</label>
+              <input type="text" id="centreNameInput" />
+            </div>
+
+            <div class="form-group">
+              <label for="centreLocSelect">Sample Centre Area</label>
+              <select id="centreLocSelect" onchange="moveCentreToLocality(this.value)"></select>
+            </div>
+
+            <div class="form-group">
+              <label for="centreRadiusRange">
+                Service Radius (8–10 km): <strong id="centreRadiusVal">9.0</strong> km
+              </label>
+              <input type="range" id="centreRadiusRange" min="8" max="10" step="0.5" value="9" style="width:100%; min-height:38px;" />
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-admin" style="flex:1;" onclick="saveCentreAndContinue()">
+                Save Centre Setup &amp; Go to Step 2 →
+              </button>
+              <button type="button" id="btnResetSample" class="btn-danger btn-sm" onclick="resetDemoState()">
+                Reset Sample (Admin)
+              </button>
+            </div>
+          </div>
+
+          <!-- Role & Journey Verification Card -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Active Role &amp; Permissions Check</h2>
+              <button type="button" class="btn-secondary btn-xs" onclick="signOutDemo()">Switch Role / Sign Out</button>
+            </div>
+            <div id="rolePermissionsSummary"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: VIEW & FILTER RESOURCES -->
+      <section id="step-resources" class="step-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Step 2: Resource Map (<span id="mapVisibleCount">0</span> shown)</h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="btnToggleFallback" class="btn-secondary btn-sm" onclick="toggleFallbackMap()">Fallback Map</button>
+                <button type="button" class="btn-warn btn-sm" onclick="resetResourceFilters()">Reset Filters</button>
+              </div>
+            </div>
+
+            <div id="resTypeFilterBar" class="filter-row"></div>
+
+            <div class="map-box">
+              <div id="leafletMap"></div>
+              <svg id="schematicMap" class="hidden" viewBox="0 0 400 310" aria-label="Fallback Schematic Map"></svg>
+              <div class="map-legend">
+                <span class="legend-item"><span class="dot" style="background:#0f62fe;"></span> Sample Centre (C)</span>
+                <span class="legend-item"><span class="dot" style="background:#0e7490;"></span> Simulated Resource</span>
+                <span class="legend-item"><span class="dot" style="background:#f59e0b;"></span> Selected</span>
+              </div>
+            </div>
+
+            <div id="resourceDetailView" class="detail-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Filtered Resources List</h2>
+              <button type="button" class="btn-primary btn-sm" onclick="openAddResourceStep()">+ Add Resource</button>
+            </div>
+            <div id="resourceListContainer"></div>
+
+            <div class="step-footer-nav">
+              <button type="button" class="btn-secondary btn-sm" onclick="goStep('centre')">← Back: Sample Centre</button>
+              <button type="button" class="btn-primary btn-sm" onclick="openAddResourceStep()">Next: Add / Update Resource →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: ADD OR UPDATE RESOURCE -->
+      <section id="step-editres" class="step-panel hidden">
+        <div class="card" style="max-width:700px; margin:0 auto;">
+          <div class="card-header">
+            <h2 class="card-title" id="resFormHeading">Step 3: Add or Update a Simulated Resource</h2>
+            <span class="badge badge-sim">PLACEHOLDER CONTACTS ONLY</span>
+          </div>
+
+          <input type="hidden" id="resEditId" value="" />
+
+          <div class="form-group">
+            <label for="resSelectToEdit">Select Existing Resource to Update (or Create New)</label>
+            <select id="resSelectToEdit" onchange="loadResourceForEdit(this.value)">
+              <option value="">-- Create New Simulated Resource --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="resName">Resource Name *</label>
+            <input type="text" id="resName" placeholder="e.g. [SIMULATED] South Bridge Learning Hub" />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="resType">Resource Type *</label>
+              <select id="resType"></select>
+            </div>
+            <div class="form-group">
+              <label for="resLocality">Locality *</label>
+              <select id="resLocality"></select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:6px; margin-bottom:11px;">
+            <input type="text" id="newCustomTypeInput" placeholder="Extend types (e.g. Digital Literacy)" style="min-height:40px;" />
+            <button type="button" class="btn-secondary btn-sm" onclick="addCustomResourceType()">+ Add Type</button>
+          </div>
+
+          <div class="form-group">
+            <label for="resContact">Contact Placeholder (No Real Phone/Email) *</label>
+            <input type="text" id="resContact" value="[Contact Placeholder — Simulated Desk]" />
+          </div>
+
+          <div class="form-group">
+            <label for="resOffers">What They Offer Young People *</label>
+            <input type="text" id="resOffers" placeholder="e.g. Vocational training &amp; mentorship" />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="resServes">Who They Serve *</label>
+              <input type="text" id="resServes" placeholder="e.g. Youth aged 14–21" />
+            </div>
+            <div class="form-group">
+              <label for="resReach">Programme Reach Recorded?</label>
+              <select id="resReach">
+                <option value="yes">Yes — Programme reach recorded</option>
+                <option value="no">No — No recorded reach yet</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-primary" style="flex:1;" onclick="saveSimulatedResource(false)">Save Resource</button>
+            <button type="button" class="btn-success" style="flex:1;" onclick="saveSimulatedResource(true)">Save &amp; Continue →</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="resetResourceForm()">Clear</button>
+          </div>
+
+          <div class="step-footer-nav">
+            <button type="button" class="btn-secondary btn-sm" onclick="goStep('resources')">← Back: View Resources</button>
+            <button type="button" class="btn-primary btn-sm" onclick="goStep('youth')">Next: Area Youth Counts →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 4: AREA YOUTH COUNTS -->
+      <section id="step-youth" class="step-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Step 4: Enter Area-Level Youth Counts</h2>
+              <span class="badge badge-suppressed">Min Display: <span id="youthTabThreshold">5</span></span>
+            </div>
+
+            <div class="notice-danger">
+              <strong>Strict Anonymity:</strong> Aggregate counts by locality only. Never enter a young person's name, phone number, or address. Counts &lt; <strong id="youthTabThreshold2">5</strong> remain hidden everywhere.
+            </div>
+
+            <div class="form-group">
+              <label for="ycLocality">Sample Locality *</label>
+              <select id="ycLocality"></select>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="ycAge">Age Group *</label>
+                <select id="ycAge">
+                  <option value="10-13">10–13 years</option>
+                  <option value="14-17" selected>14–17 years</option>
+                  <option value="18-21">18–21 years</option>
+                  <option value="22-25">22–25 years</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="ycStatus">Youth Status *</label>
+                <select id="ycStatus">
+                  <option value="In School / College">In School / College</option>
+                  <option value="Out of School / Seeking Support">Out of School / Seeking Support</option>
+                  <option value="In Skill Training">In Skill Training</option>
+                  <option value="Employed / Interning">Employed / Interning</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="ycCount">Anonymous Aggregate Count *</label>
+              <input type="number" id="ycCount" min="1" max="5000" placeholder="Enter count (e.g. 16)" />
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-primary" style="flex:1;" onclick="saveYouthCount(false)">Save Count</button>
+              <button type="button" class="btn-success" style="flex:1;" onclick="saveYouthCount(true)">Save &amp; View Gaps →</button>
+            </div>
+
+            <!-- Admin-only Threshold Control (hidden from Centre Team) -->
+            <div id="adminThresholdBox" class="hidden" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+              <label for="privacyThresholdInput">Minimum Display Threshold (Admin Setting)</label>
+              <div style="display:flex; gap:8px;">
+                <input type="number" id="privacyThresholdInput" min="2" max="50" value="5" style="max-width:110px;" />
+                <button type="button" class="btn-admin btn-sm" onclick="updatePrivacyThreshold()">Apply Threshold</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Recorded Area Cohorts (Privacy-Filtered)</h2>
+            </div>
+            <div id="youthEntriesList"></div>
+
+            <div class="step-footer-nav">
+              <button type="button" class="btn-secondary btn-sm" onclick="goStep('editres')">← Back: Add/Update Resource</button>
+              <button type="button" class="btn-primary btn-sm" onclick="goStep('gaps')">Next: Gaps &amp; Opportunities →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 5: GAPS & OPPORTUNITIES -->
+      <section id="step-gaps" class="step-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Step 5: Locality Gaps &amp; Opportunity Information</h2>
+            <button type="button" class="btn-warn btn-sm" onclick="resetGapFilters()">Reset Filters</button>
+          </div>
+
+          <div class="notice-info">
+            Small youth groups (&lt; <span id="gapThresholdNum">5</span>) are masked as <em>Hidden</em>. Missing opportunity types show <strong>No record found</strong> in sample data (which does not mean none exists).
+          </div>
+
+          <div id="gapOppFilterBar" class="filter-row"></div>
+          <div class="filter-row">
+            <button type="button" id="btnGapReachOnly" class="filter-btn" onclick="toggleGapReachOnly()">
+              No Recorded Programme Reach Only
+            </button>
+          </div>
+        </div>
+
+        <div id="localityGapCards"></div>
+
+        <div class="card">
+          <div class="step-footer-nav" style="margin-top:0; padding-top:0; border-top:none;">
+            <button type="button" class="btn-secondary btn-sm" onclick="goStep('youth')">← Back: Area Youth Counts</button>
+            <button type="button" class="btn-primary btn-sm" onclick="goStep('partners')">Next: Partnership Follow-Up →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 6: PARTNERSHIP FOLLOW-UP -->
+      <section id="step-partners" class="step-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title" id="partnerFormTitle">Step 6: Record Partnership Follow-Up</h2>
+              <span class="badge badge-sim">SIMULATED ONLY</span>
+            </div>
+
+            <div id="editingPartnerBanner" class="notice-info hidden">
+              Editing: <strong id="editingPartnerName"></strong>
+              <button type="button" class="btn-secondary btn-xs" onclick="cancelPartnerEdit()">Cancel</button>
+            </div>
+
+            <input type="hidden" id="pEditId" value="" />
+
+            <div class="form-group">
+              <label for="pOrg">Organisation or Institution *</label>
+              <input type="text" id="pOrg" placeholder="e.g. [SIMULATED] South Skills Trust" />
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="pLocality">Target Locality</label>
+                <select id="pLocality"></select>
+              </div>
+              <div class="form-group">
+                <label for="pOppType">Opportunity Type</label>
+                <select id="pOppType"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="pOpportunity">Opportunity Offered *</label>
+              <textarea id="pOpportunity" placeholder="e.g. Mentored vocational training &amp; apprenticeships"></textarea>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="pStatus">Conversation Status</label>
+                <select id="pStatus">
+                  <option value="identified">1. Identified</option>
+                  <option value="contacted">2. Contacted</option>
+                  <option value="in discussion">3. In Discussion</option>
+                  <option value="partnered">4. Partnered</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="pReminderDate">Follow-Up Reminder Date</label>
+                <input type="date" id="pReminderDate" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="pReminderNote">Reminder Note (Simulated Planning Note)</label>
+              <input type="text" id="pReminderNote" placeholder="e.g. Simulated planning note: introductory check-in" />
+            </div>
+
+            <button type="button" class="btn-primary btn-block" onclick="savePartnership()">Save Partnership Follow-Up</button>
+
+            <div class="step-footer-nav">
+              <button type="button" class="btn-secondary btn-sm" onclick="goStep('gaps')">← Back: Gaps &amp; Opportunities</button>
+              <button type="button" class="btn-success btn-sm" onclick="goStep('centre')">Return to Step 1 ↺</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Partnership Follow-Up List (<span id="partnerCountLabel">0</span>)</h2>
+              <button type="button" id="btnSyncPartners" class="btn-success btn-xs" onclick="syncPendingChanges()">Sync</button>
+            </div>
+            <div id="partnershipListContainer"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <nav id="bottomNavBar" class="bottom-nav hidden" aria-label="6-Step Journey Navigation">
+    <button type="button" class="nav-btn active" data-step="centre" onclick="goStep('centre')">
+      <span class="nav-icon">1️⃣</span><span>Centre</span>
+    </button>
+    <button type="button" class="nav-btn" data-step="resources" onclick="goStep('resources')">
+      <span class="nav-icon">2️⃣</span><span>Map</span>
+    </button>
+    <button type="button" class="nav-btn" data-step="editres" onclick="goStep('editres')">
+      <span class="nav-icon">3️⃣</span><span>Add/Edit</span>
+    </button>
+    <button type="button" class="nav-btn" data-step="youth" onclick="goStep('youth')">
+      <span class="nav-icon">4️⃣</span><span>Counts</span>
+    </button>
+    <button type="button" class="nav-btn" data-step="gaps" onclick="goStep('gaps')">
+      <span class="nav-icon">5️⃣</span><span>Gaps</span>
+    </button>
+    <button type="button" class="nav-btn" data-step="partners" onclick="goStep('partners')">
+      <span class="nav-icon">6️⃣</span><span>Partners</span>
+    </button>
+  </nav>
+
+  <script>
+    const DB_NAME = "Task5DemoSignInDB_v1";
+    const DB_VER = 1;
+    const STORE = "state";
+    const LS_KEY = "Task5DemoSignInLS_v1";
+
+    const STEP_ORDER = ["centre", "resources", "editres", "youth", "gaps", "partners"];
+    const STAGES = ["identified", "contacted", "in discussion", "partnered"];
+    const STAGE_LABELS = {
+      "identified": "Identified",
+      "contacted": "Contacted",
+      "in discussion": "In Discussion",
+      "partnered": "Partnered"
+    };
+    const DEFAULT_TYPES = ["Education", "Life Skills", "Vocational Training", "Internships", "Employment"];
+
+    function createDefaultData() {
+      return {
+        id: "singleton",
+        session: {
+          role: null, // null | 'centre_team' | 'admin'
+          testAccount: ""
+        },
+        simulatedOffline: false,
+        visitedSteps: ["centre"],
+        centre: {
+          name: "[SIMULATED] Sample Thriving Centre",
+          localityId: "loc-a",
+          lat: 12.9716,
+          lng: 77.5946,
+          radiusKm: 9.0
+        },
+        gapRule: {
+          minYouthForGap: 15,
+          maxResourcesForGap: 1,
+          nearbyKm: 3.0,
+          privacyThreshold: 5
+        },
+        resourceTypes: [...DEFAULT_TYPES],
+        localities: [
+          { id: "loc-a", name: "Ward A — Central Market (Simulated)", lat: 12.9750, lng: 77.5950, programmeReachRecorded: true },
+          { id: "loc-b", name: "Ward B — North Colony (Simulated)", lat: 13.0050, lng: 77.6020, programmeReachRecorded: false },
+          { id: "loc-c", name: "Ward C — East Industrial (Simulated)", lat: 12.9720, lng: 77.6480, programmeReachRecorded: true },
+          { id: "loc-d", name: "Ward D — South Settlement (Simulated)", lat: 12.9260, lng: 77.5920, programmeReachRecorded: false },
+          { id: "loc-e", name: "Ward E — West Outskirts (Simulated)", lat: 12.9620, lng: 77.5280, programmeReachRecorded: false }
+        ],
+        youthCounts: [
+          { id: "yc-1", localityId: "loc-a", ageGroup: "14-17", status: "In School / College", count: 24, syncStatus: "Synced" },
+          { id: "yc-2", localityId: "loc-b", ageGroup: "18-21", status: "Out of School / Seeking Support", count: 18, syncStatus: "Synced" },
+          { id: "yc-3", localityId: "loc-c", ageGroup: "18-21", status: "In Skill Training", count: 11, syncStatus: "Synced" },
+          { id: "yc-4", localityId: "loc-d", ageGroup: "14-17", status: "Out of School / Seeking Support", count: 27, syncStatus: "Synced" },
+          { id: "yc-5", localityId: "loc-e", ageGroup: "18-21", status: "In Skill Training", count: 3, syncStatus: "Synced" }
+        ],
+        resources: [
+          { id: "r-1", name: "[SIMULATED] Central Bridge Study Space", type: "Education", localityId: "loc-a", lat: 12.9770, lng: 77.5920, contactPlaceholder: "[Contact Placeholder — Study Desk]", offers: "After-school tutoring & bridge classes", serves: "Youth aged 10–17", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-2", name: "[SIMULATED] City Youth Life-Skills Hub", type: "Life Skills", localityId: "loc-a", lat: 12.9710, lng: 77.6010, contactPlaceholder: "[Contact Placeholder — Facilitator Desk]", offers: "Confidence & communication clubs", serves: "Youth aged 14–21", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-3", name: "[SIMULATED] Central Career Connect", type: "Employment", localityId: "loc-a", lat: 12.9680, lng: 77.5890, contactPlaceholder: "[Contact Placeholder — Placement Desk]", offers: "CV clinics & job matching", serves: "Youth aged 18–25", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-4", name: "[SIMULATED] East Vocational Training Cell", type: "Vocational Training", localityId: "loc-c", lat: 12.9740, lng: 77.6450, contactPlaceholder: "[Contact Placeholder — Training Office]", offers: "Tailoring & electronics vocational training", serves: "Youth aged 18–24", reachRecorded: true, syncStatus: "Synced" },
+          { id: "r-5", name: "[SIMULATED] North Edge Internship Desk", type: "Internships", localityId: "loc-b", lat: 13.0080, lng: 77.6060, contactPlaceholder: "[Contact Placeholder — Internship Desk]", offers: "Short retail internships", serves: "Youth aged 18–22", reachRecorded: false, syncStatus: "Synced" }
+        ],
+        partnerships: [
+          {
+            id: "part-1",
+            organisation: "[SIMULATED] Sunrise Skill Foundation",
+            localityId: "loc-d",
+            opportunityType: "Life Skills",
+            opportunity: "Bridge education & life-skills workshops for Ward D youth",
+            status: "identified",
+            reminderDate: "2026-12-29",
+            reminderNote: "Simulated planning note: prepare introductory brief",
+            syncStatus: "Synced"
+          }
+        ]
+      };
+    }
+
+    let appState = createDefaultData();
+    let currentStep = "centre";
+    let activeResTypes = new Set(DEFAULT_TYPES);
+    let selectedResourceId = "r-1";
+    let gapOppFilter = "All";
+    let gapReachOnly = false;
+    let forceFallback = false;
+    let leafletMap = null;
+    let leafletLayer = null;
+
+    /* ---------------- INDEXEDDB + LOCALSTORAGE ---------------- */
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(); return; }
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadData() {
+      try {
+        const db = await openDB();
+        const saved = await new Promise((res, rej) => {
+          const r = db.transaction(STORE, "readonly").objectStore(STORE).get("singleton");
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+        if (saved) {
+          appState = { ...createDefaultData(), ...saved };
+          activeResTypes = new Set(appState.resourceTypes);
+          return;
+        }
+      } catch (_) {}
+      try {
+        const ls = localStorage.getItem(LS_KEY);
+        if (ls) {
+          appState = { ...createDefaultData(), ...JSON.parse(ls) };
+          activeResTypes = new Set(appState.resourceTypes);
+        }
+      } catch (_) {}
+    }
+
+    async function saveData() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(appState)); } catch (_) {}
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const r = db.transaction(STORE, "readwrite").objectStore(STORE).put(appState);
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function isOnlineNow() { return navigator.onLine && !appState.simulatedOffline; }
+    function getLocality(id) { return appState.localities.find(l => l.id === id) || appState.localities[0]; }
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function safeYouthLabel(rawTotal) {
+      const t = appState.gapRule.privacyThreshold;
+      if (rawTotal === 0) return { hidden: false, label: "0 recorded" };
+      if (rawTotal < t) return { hidden: true, label: `Hidden (< ${t})` };
+      return { hidden: false, label: String(rawTotal) };
+    }
+
+    /* ---------------- DEMO SIGN-IN & ROLE ACCESS CONTROL ---------------- */
+    async function signInWithRole(role, testAccount) {
+      if (role !== "centre_team" && role !== "admin") return;
+      appState.session = { role, testAccount };
+      await saveData();
+      renderAuthGate();
+      goStep("centre");
+    }
+
+    function signInFromForm() {
+      const role = document.getElementById("loginRoleSelect").value;
+      const acct = document.getElementById("loginTestAccount").value.trim() ||
+        (role === "admin" ? "admin@demo.test" : "centre-team@demo.test");
+      signInWithRole(role, acct);
+    }
+
+    async function signOutDemo() {
+      appState.session = { role: null, testAccount: "" };
+      await saveData();
+      renderAuthGate();
+    }
+
+    function isAdmin() {
+      return appState.session && appState.session.role === "admin";
+    }
+
+    function renderAuthGate() {
+      const role = appState.session?.role;
+      const signedIn = role === "centre_team" || role === "admin";
+
+      document.getElementById("view-signin").classList.toggle("hidden", signedIn);
+      document.getElementById("signedInWorkspace").classList.toggle("hidden", !signedIn);
+      document.getElementById("bottomNavBar").classList.toggle("hidden", !signedIn);
+      document.getElementById("btnSignOut").classList.toggle("hidden", !signedIn);
+      document.getElementById("btnHeaderSync").classList.toggle("hidden", !signedIn);
+
+      const pill = document.getElementById("signedInRolePill");
+      if (!signedIn) {
+        pill.classList.add("hidden");
+        document.getElementById("headerSummary").textContent = "Demo Sign-In Ready • Select a test role to begin";
+        renderConnectivityBar();
+        return;
+      }
+
+      const roleLabel = isAdmin() ? "Admin" : "Centre Team";
+      pill.classList.remove("hidden");
+      pill.className = "pill " + (isAdmin() ? "pill-admin" : "pill-team");
+      pill.textContent = `Signed in: ${roleLabel}`;
+      document.getElementById("journeyRoleText").textContent = `${roleLabel} (${appState.session.testAccount})`;
+
+      // Strictly separate Admin-only centre setup from Centre Team view
+      document.getElementById("centreTeamReadOnlyCard").classList.toggle("hidden", isAdmin());
+      document.getElementById("adminCentreSetupCard").classList.toggle("hidden", !isAdmin());
+      document.getElementById("adminThresholdBox").classList.toggle("hidden", !isAdmin());
+
+      renderAll();
+    }
+
+    function renderRolePermissionsSummary() {
+      const admin = isAdmin();
+      const el = document.getElementById("rolePermissionsSummary");
+      el.innerHTML = `
+        <div class="item-card" style="margin-bottom:8px;">
+          <div><strong>Active Role:</strong> ${admin ? "Admin (<code>admin</code>)" : "Centre Team (<code>centre_team</code>)"}</div>
+          <div><strong>Test Account:</strong> <code>${escapeHtml(appState.session.testAccount)}</code></div>
+        </div>
+        <div class="helper-text" style="color:var(--text);">
+          <strong>Available in this role:</strong><br/>
+          ${admin
+            ? "• Admin-only Centre Setup (Name, Area, 8–10 km Radius) — <strong>Visible</strong><br/>• Adjust Privacy Threshold &amp; Reset Sample — <strong>Visible</strong><br/>• All 6 Journey Screens (Resources, Youth Counts, Gaps, Partnerships) — <strong>Visible</strong>"
+            : "• Admin-only Centre Setup — <strong>Hidden (Not shown to Centre Team)</strong><br/>• Sample Centre Overview (Read-Only) — <strong>Visible</strong><br/>• View/Filter Resources, Add/Update Resource, Youth Counts, Gaps &amp; Partnerships — <strong>Visible</strong>"}
+        </div>
+      `;
+    }
+
+    /* ---------------- JOURNEY NAVIGATION ---------------- */
+    function goStep(stepName) {
+      if (!STEP_ORDER.includes(stepName)) return;
+      currentStep = stepName;
+      if (!appState.visitedSteps.includes(stepName)) {
+        appState.visitedSteps.push(stepName);
+        saveData();
+      }
+
+      document.querySelectorAll(".step-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById("step-" + stepName)?.classList.remove("hidden");
+
+      const stepIdx = STEP_ORDER.indexOf(stepName) + 1;
+      document.getElementById("journeyProgressLabel").textContent = `Step ${stepIdx} of ${STEP_ORDER.length}`;
+
+      document.querySelectorAll(".step-chip").forEach(chip => {
+        const s = chip.dataset.step;
+        chip.classList.toggle("active", s === stepName);
+        chip.classList.toggle("visited", appState.visitedSteps.includes(s));
+      });
+
+      document.querySelectorAll(".bottom-nav .nav-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.step === stepName);
+      });
+
+      renderAll();
+      if (stepName === "resources") renderResourcesMap();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /* ---------------- CONNECTIVITY & SYNC ---------------- */
+    async function toggleOfflineMode() {
+      appState.simulatedOffline = !appState.simulatedOffline;
+      await saveData();
+      renderAll();
+    }
+
+    function countPendingSync() {
+      return [...appState.resources, ...appState.youthCounts, ...appState.partnerships]
+        .filter(x => x.syncStatus && x.syncStatus !== "Synced").length;
+    }
+
+    async function syncPendingChanges() {
+      const pending = countPendingSync();
+      if (!isOnlineNow()) {
+        alert("Offline mode active. Changes remain retained locally and will not show as Synced until online.");
+        return;
+      }
+      if (!pending) {
+        alert("All journey records are synced.");
+        return;
+      }
+      appState.resources.forEach(r => { r.syncStatus = "Synced"; });
+      appState.youthCounts.forEach(y => { y.syncStatus = "Synced"; });
+      appState.partnerships.forEach(p => { p.syncStatus = "Synced"; });
+      await saveData();
+      renderAll();
+    }
+
+    function renderConnectivityBar() {
+      const online = isOnlineNow();
+      const btn = document.getElementById("btnConnToggle");
+      btn.className = "pill " + (online ? "pill-online" : "pill-offline");
+      document.getElementById("connText").textContent = appState.simulatedOffline
+        ? "Offline (Simulated)"
+        : (navigator.onLine ? "Online" : "Offline");
+
+      const pending = countPendingSync();
+      document.getElementById("headerPendingCount").textContent = pending;
+      const syncBtn = document.getElementById("btnSyncPartners");
+      if (syncBtn) {
+        syncBtn.disabled = !online || pending === 0;
+        syncBtn.textContent = pending > 0 ? (online ? `Sync (${pending})` : `Offline (${pending})`) : "All Synced";
+      }
+    }
+
+    /* ---------------- STEP 1: ADMIN CENTRE SETUP & TEAM READ-ONLY ---------------- */
+    function moveCentreToLocality(locId) {
+      if (!isAdmin()) return;
+      const loc = getLocality(locId);
+      appState.centre.localityId = loc.id;
+      appState.centre.lat = loc.lat;
+      appState.centre.lng = loc.lng;
+      saveData();
+      renderAll();
+    }
+
+    async function saveCentreAndContinue() {
+      if (!isAdmin()) {
+        alert("Role Check: Centre setup is an Admin-only action.");
+        return;
+      }
+      const rawName = document.getElementById("centreNameInput").value.trim() || "[SIMULATED] Sample Thriving Centre";
+      appState.centre.name = rawName.toUpperCase().includes("SIMULATED") ? rawName : `[SIMULATED] ${rawName}`;
+      appState.centre.radiusKm = Math.min(10, Math.max(8, parseFloat(document.getElementById("centreRadiusRange").value) || 9));
+      await saveData();
+      goStep("resources");
+    }
+
+    async function resetDemoState() {
+      if (!isAdmin()) {
+        alert("Role Check: Resetting sample data is an Admin-only action.");
+        return;
+      }
+      if (!confirm("Reset all simulated journey data back to default?")) return;
+      const activeSession = { ...appState.session };
+      appState = createDefaultData();
+      appState.session = activeSession;
+      activeResTypes = new Set(appState.resourceTypes);
+      selectedResourceId = "r-1";
+      await saveData();
+      goStep("centre");
+    }
+
+    /* ---------------- STEP 2: VIEW & FILTER RESOURCES ---------------- */
+    function toggleResFilter(type) {
+      if (activeResTypes.has(type)) activeResTypes.delete(type);
+      else activeResTypes.add(type);
+      renderResourcesStep();
+    }
+
+    function resetResourceFilters() {
+      activeResTypes = new Set(appState.resourceTypes);
+      renderResourcesStep();
+    }
+
+    function toggleFallbackMap() {
+      if (forceFallback && (!window.L || !isOnlineNow())) {
+        alert("Offline / poor connectivity active — keeping Fallback Schematic Map.");
+        return;
+      }
+      forceFallback = !forceFallback;
+      renderResourcesMap();
+    }
+
+    function selectResource(resId) {
+      selectedResourceId = resId;
+      renderResourcesStep();
+    }
+
+    function openAddResourceStep() {
+      resetResourceForm();
+      goStep("editres");
+    }
+
+    function openEditResourceStep(resId) {
+      goStep("editres");
+      loadResourceForEdit(resId);
+      document.getElementById("resSelectToEdit").value = resId;
+    }
+
+    function renderResourcesStep() {
+      const bar = document.getElementById("resTypeFilterBar");
+      bar.innerHTML = appState.resourceTypes.map(t => `
+        <button type="button" class="filter-btn ${activeResTypes.has(t) ? "active" : ""}"
+          onclick="toggleResFilter('${escapeHtml(t).replace(/'/g, "\\'")}')">${escapeHtml(t)}</button>
+      `).join("");
+
+      const filtered = appState.resources.filter(r => activeResTypes.has(r.type));
+      document.getElementById("mapVisibleCount").textContent = filtered.length;
+
+      const res = appState.resources.find(r => r.id === selectedResourceId) || filtered[0];
+      const detailEl = document.getElementById("resourceDetailView");
+      if (!res) {
+        detailEl.innerHTML = `<span class="helper-text">No resources match the active filters. Click Reset Filters.</span>`;
+      } else {
+        const dist = haversineKm(appState.centre.lat, appState.centre.lng, res.lat, res.lng).toFixed(1);
+        const inside = Number(dist) <= Number(appState.centre.radiusKm);
+        detailEl.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-bottom:6px;">
+            <strong>${escapeHtml(res.name)}</strong>
+            <div>
+              <span class="badge badge-type">${escapeHtml(res.type)}</span>
+              <span class="badge ${inside ? "badge-ok" : "badge-missing"}">${dist} km (${inside ? "Inside" : "Outside"} radius)</span>
+            </div>
+          </div>
+          <div class="helper-text" style="color:var(--text);">
+            <strong>Location:</strong> ${escapeHtml(getLocality(res.localityId).name)}<br/>
+            <strong>Contact Placeholder:</strong> ${escapeHtml(res.contactPlaceholder)}<br/>
+            <strong>Offers:</strong> ${escapeHtml(res.offers)}<br/>
+            <strong>Serves:</strong> ${escapeHtml(res.serves)}
+          </div>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn-secondary btn-xs" onclick="openEditResourceStep('${res.id}')">Update This Resource</button>
+          </div>
+        `;
+      }
+
+      document.getElementById("resourceListContainer").innerHTML = filtered.length ? filtered.map((r, idx) => {
+        const dist = haversineKm(appState.centre.lat, appState.centre.lng, r.lat, r.lng).toFixed(1);
+        const isSel = r.id === selectedResourceId;
+        return `
+          <div class="item-card ${isSel ? "selected" : ""}">
+            <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+              <strong>#${idx + 1} ${escapeHtml(r.name)}</strong>
+              <div>
+                <span class="badge badge-type">${escapeHtml(r.type)}</span>
+                <span class="badge ${r.syncStatus === "Synced" ? "badge-ok" : "badge-local"}">${escapeHtml(r.syncStatus)}</span>
+              </div>
+            </div>
+            <div class="helper-text" style="color:var(--text);">
+              ${escapeHtml(getLocality(r.localityId).name)} (${dist} km) • ${escapeHtml(r.offers)}
+            </div>
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <button type="button" class="btn-secondary btn-xs" onclick="selectResource('${r.id}')">View Details</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="openEditResourceStep('${r.id}')">Edit</button>
+            </div>
+          </div>
+        `;
+      }).join("") : `<p class="helper-text">No resources match the selected types.</p>`;
+
+      if (currentStep === "resources") renderResourcesMap();
+    }
+
+    function renderResourcesMap() {
+      const filtered = appState.resources.filter(r => activeResTypes.has(r.type));
+      const useFallback = forceFallback || !window.L || !isOnlineNow();
+      const btnFb = document.getElementById("btnToggleFallback");
+      const leafletEl = document.getElementById("leafletMap");
+      const svgEl = document.getElementById("schematicMap");
+
+      if (useFallback) {
+        btnFb.textContent = "Fallback Map: ON";
+        btnFb.className = "btn-warn btn-sm";
+        leafletEl.classList.add("hidden");
+        svgEl.classList.remove("hidden");
+        renderSchematicMap(filtered);
+      } else {
+        btnFb.textContent = "Fallback Map: OFF";
+        btnFb.className = "btn-secondary btn-sm";
+        svgEl.classList.add("hidden");
+        leafletEl.classList.remove("hidden");
+        renderLeafletMap(filtered);
+      }
+    }
+
+    function renderLeafletMap(filtered) {
+      const c = appState.centre;
+      if (!leafletMap) {
+        leafletMap = L.map("leafletMap").setView([c.lat, c.lng], 12);
+        const tiles = L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+          { attribution: "Tiles &copy; Esri", maxZoom: 19 }
+        ).addTo(leafletMap);
+        tiles.on("tileerror", () => { forceFallback = true; renderResourcesMap(); });
+        leafletLayer = L.layerGroup().addTo(leafletMap);
+      }
+      setTimeout(() => {
+        leafletMap.invalidateSize();
+        leafletLayer.clearLayers();
+        L.circle([c.lat, c.lng], { radius: c.radiusKm * 1000, color: "#0f62fe", fillOpacity: 0.06, weight: 2 }).addTo(leafletLayer);
+        const cIcon = L.divIcon({ className: "", html: `<div class="centre-pin">C</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+        L.marker([c.lat, c.lng], { icon: cIcon }).addTo(leafletLayer).bindTooltip(c.name);
+
+        filtered.forEach((res, idx) => {
+          const isSel = res.id === selectedResourceId;
+          const icon = L.divIcon({
+            className: "",
+            html: `<div class="custom-pin ${isSel ? "selected" : ""}" style="background:#0e7490;">${idx + 1}</div>`,
+            iconSize: isSel ? [30, 30] : [24, 24],
+            iconAnchor: isSel ? [15, 15] : [12, 12]
+          });
+          const m = L.marker([res.lat, res.lng], { icon }).addTo(leafletLayer);
+          m.on("click", () => selectResource(res.id));
+          m.bindTooltip(`#${idx + 1} ${res.name} (${res.type})`);
+        });
+      }, 60);
+    }
+
+    function renderSchematicMap(filtered) {
+      const svg = document.getElementById("schematicMap");
+      const cx = 200, cy = 155, scale = 11.5;
+      const toXY = (lat, lng) => ({
+        x: Math.max(22, Math.min(378, cx + ((lng - appState.centre.lng) * 111 * Math.cos(appState.centre.lat * Math.PI / 180)) * scale)),
+        y: Math.max(22, Math.min(284, cy - ((lat - appState.centre.lat) * 111) * scale))
+      });
+      let out = `<rect width="400" height="310" fill="#eef4f8"/><circle cx="${cx}" cy="${cy}" r="${appState.centre.radiusKm * scale}" fill="rgba(15,98,254,0.06)" stroke="#0f62fe" stroke-width="2" stroke-dasharray="5 4"/>`;
+      filtered.forEach((res, idx) => {
+        const p = toXY(res.lat, res.lng);
+        const isSel = res.id === selectedResourceId;
+        out += `
+          <g style="cursor:pointer;" onclick="selectResource('${res.id}')">
+            ${isSel ? `<circle cx="${p.x}" cy="${p.y}" r="15" fill="none" stroke="#f59e0b" stroke-width="2.5"/>` : ""}
+            <circle cx="${p.x}" cy="${p.y}" r="10.5" fill="#0e7490" stroke="#fff" stroke-width="2"/>
+            <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${idx + 1}</text>
+          </g>
+        `;
+      });
+      out += `<circle cx="${cx}" cy="${cy}" r="10.5" fill="#0f62fe" stroke="#fff" stroke-width="2.5"/><text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">C</text>`;
+      out += `<text x="8" y="302" font-size="9.5" font-weight="700" fill="#475569">FALLBACK SCHEMATIC MAP (OFFLINE-SAFE)</text>`;
+      svg.innerHTML = out;
+    }
+
+    /* ---------------- STEP 3: ADD / UPDATE RESOURCE ---------------- */
+    function loadResourceForEdit(resId) {
+      if (!resId) { resetResourceForm(); return; }
+      const r = appState.resources.find(x => x.id === resId);
+      if (!r) return;
+      document.getElementById("resEditId").value = r.id;
+      document.getElementById("resFormHeading").textContent = "Step 3: Update Simulated Resource";
+      document.getElementById("resName").value = r.name;
+      document.getElementById("resType").value = r.type;
+      document.getElementById("resLocality").value = r.localityId;
+      document.getElementById("resContact").value = r.contactPlaceholder;
+      document.getElementById("resOffers").value = r.offers;
+      document.getElementById("resServes").value = r.serves;
+      document.getElementById("resReach").value = r.reachRecorded ? "yes" : "no";
+    }
+
+    function resetResourceForm() {
+      document.getElementById("resEditId").value = "";
+      document.getElementById("resSelectToEdit").value = "";
+      document.getElementById("resFormHeading").textContent = "Step 3: Add or Update a Simulated Resource";
+      document.getElementById("resName").value = "";
+      document.getElementById("resContact").value = "[Contact Placeholder — Simulated Desk]";
+      document.getElementById("resOffers").value = "";
+      document.getElementById("resServes").value = "";
+      document.getElementById("resReach").value = "yes";
+    }
+
+    async function addCustomResourceType() {
+      const val = document.getElementById("newCustomTypeInput").value.trim();
+      if (!val) return;
+      if (!appState.resourceTypes.some(t => t.toLowerCase() === val.toLowerCase())) {
+        appState.resourceTypes.push(val);
+        activeResTypes.add(val);
+        await saveData();
+      }
+      document.getElementById("newCustomTypeInput").value = "";
+      renderAll();
+      document.getElementById("resType").value = val;
+    }
+
+    async function saveSimulatedResource(andContinue) {
+      const editId = document.getElementById("resEditId").value;
+      const rawName = document.getElementById("resName").value.trim();
+      const type = document.getElementById("resType").value;
+      const localityId = document.getElementById("resLocality").value;
+      const contact = document.getElementById("resContact").value.trim();
+      const offers = document.getElementById("resOffers").value.trim();
+      const serves = document.getElementById("resServes").value.trim();
+      const reachRecorded = document.getElementById("resReach").value === "yes";
+
+      if (!rawName || !contact || !offers || !serves) {
+        alert("Please fill in Resource Name, Contact Placeholder, Offers, and Who They Serve.");
+        return;
+      }
+
+      if (/\b\d{7,}\b|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(contact)) {
+        alert("Use placeholder contact details only (no real phone numbers or emails).");
+        return;
+      }
+
+      const name = rawName.toUpperCase().includes("SIMULATED") ? rawName : `[SIMULATED] ${rawName}`;
+      const loc = getLocality(localityId);
+      const syncStatus = isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)";
+
+      if (editId) {
+        const idx = appState.resources.findIndex(r => r.id === editId);
+        if (idx >= 0) {
+          appState.resources[idx] = {
+            ...appState.resources[idx],
+            name, type, localityId, contactPlaceholder: contact, offers, serves, reachRecorded, syncStatus
+          };
+          selectedResourceId = editId;
+        }
+      } else {
+        const newId = "r-" + Date.now();
+        appState.resources.push({
+          id: newId, name, type, localityId,
+          lat: Number((loc.lat + (Math.random() - 0.5) * 0.012).toFixed(5)),
+          lng: Number((loc.lng + (Math.random() - 0.5) * 0.012).toFixed(5)),
+          contactPlaceholder: contact, offers, serves, reachRecorded, syncStatus
+        });
+        selectedResourceId = newId;
+      }
+
+      if (reachRecorded) loc.programmeReachRecorded = true;
+      activeResTypes.add(type);
+      resetResourceForm();
+      await saveData();
+      renderAll();
+      if (andContinue) goStep("youth");
+    }
+
+    /* ---------------- STEP 4: AREA YOUTH COUNTS ---------------- */
+    async function updatePrivacyThreshold() {
+      if (!isAdmin()) {
+        alert("Role Check: Modifying the minimum display threshold is an Admin-only action.");
+        return;
+      }
+      const val = parseInt(document.getElementById("privacyThresholdInput").value, 10);
+      if (isNaN(val) || val < 2 || val > 50) {
+        alert("Enter a threshold between 2 and 50.");
+        return;
+      }
+      appState.gapRule.privacyThreshold = val;
+      await saveData();
+      renderAll();
+    }
+
+    async function saveYouthCount(andContinue) {
+      const localityId = document.getElementById("ycLocality").value;
+      const ageGroup = document.getElementById("ycAge").value;
+      const status = document.getElementById("ycStatus").value;
+      const count = parseInt(document.getElementById("ycCount").value, 10);
+
+      if (!count || count < 1) {
+        alert("Please enter a valid positive aggregate count.");
+        return;
+      }
+
+      appState.youthCounts.unshift({
+        id: "yc-" + Date.now(),
+        localityId, ageGroup, status, count,
+        syncStatus: isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)"
+      });
+
+      document.getElementById("ycCount").value = "";
+      await saveData();
+      renderAll();
+      if (andContinue) goStep("gaps");
+    }
+
+    function renderYouthEntries() {
+      document.getElementById("youthEntriesList").innerHTML = appState.youthCounts.map(yc => {
+        const safe = safeYouthLabel(yc.count);
+        return `
+          <div class="item-card">
+            <div style="display:flex; justify-content:space-between; gap:6px;">
+              <strong>${escapeHtml(getLocality(yc.localityId).name)}</strong>
+              <span class="badge ${safe.hidden ? "badge-suppressed" : "badge-ok"}">${escapeHtml(safe.label)}</span>
+            </div>
+            <div class="helper-text">${escapeHtml(yc.ageGroup)} • ${escapeHtml(yc.status)} • ${escapeHtml(yc.syncStatus)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* ---------------- STEP 5: GAPS & OPPORTUNITIES ---------------- */
+    function toggleGapReachOnly() { gapReachOnly = !gapReachOnly; renderGapsStep(); }
+    function resetGapFilters() { gapOppFilter = "All"; gapReachOnly = false; renderGapsStep(); }
+
+    function evaluateLocalities() {
+      const rule = appState.gapRule;
+      return appState.localities.map(loc => {
+        const rawYouth = appState.youthCounts.filter(y => y.localityId === loc.id).reduce((s, y) => s + Number(y.count), 0);
+        const safeYouth = safeYouthLabel(rawYouth);
+        const nearbyResources = appState.resources.filter(r =>
+          r.localityId === loc.id || haversineKm(loc.lat, loc.lng, r.lat, r.lng) <= rule.nearbyKm
+        );
+        const hasReach = loc.programmeReachRecorded || nearbyResources.some(r => r.reachRecorded);
+        const reachGap = !hasReach;
+        const youthGap = !safeYouth.hidden && rawYouth >= rule.minYouthForGap && nearbyResources.length <= rule.maxResourcesForGap;
+        const typeCounts = {};
+        appState.resourceTypes.forEach(t => { typeCounts[t] = nearbyResources.filter(r => r.type === t); });
+        const firstMissingType = appState.resourceTypes.find(t => (typeCounts[t] || []).length === 0) || appState.resourceTypes[0];
+
+        return {
+          locality: loc, safeYouth, nearbyResources, typeCounts, firstMissingType,
+          hasReach, reachGap, youthGap, isHighlighted: reachGap || youthGap
+        };
+      });
+    }
+
+    function renderGapsStep() {
+      const t = appState.gapRule.privacyThreshold;
+      document.getElementById("gapThresholdNum").textContent = t;
+      document.getElementById("gapOppFilterBar").innerHTML = ["All", ...appState.resourceTypes].map(tp => `
+        <button type="button" class="filter-btn ${gapOppFilter === tp ? "active" : ""}"
+          onclick="gapOppFilter='${escapeHtml(tp).replace(/'/g, "\\'")}'; renderGapsStep();">${tp === "All" ? "All Types" : escapeHtml(tp)}</button>
+      `).join("");
+      document.getElementById("btnGapReachOnly").classList.toggle("reach-active", gapReachOnly);
+
+      const evals = evaluateLocalities().filter(ev => !gapReachOnly || ev.reachGap);
+      document.getElementById("localityGapCards").innerHTML = evals.map(ev => {
+        const typePills = appState.resourceTypes.map(tp =>
+          (ev.typeCounts[tp] || []).length > 0
+            ? `<span class="badge badge-ok">✓ ${escapeHtml(tp)} (${ev.typeCounts[tp].length})</span>`
+            : `<span class="badge badge-missing">○ ${escapeHtml(tp)}: No record found</span>`
+        ).join(" ");
+
+        return `
+          <div class="item-card ${ev.isHighlighted ? "highlighted" : ""}">
+            <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+              <strong>${escapeHtml(ev.locality.name)}</strong>
+              <div>
+                ${ev.reachGap ? `<span class="badge badge-gap">No Recorded Reach</span>` : `<span class="badge badge-ok">Reach Recorded</span>`}
+                ${ev.youthGap ? `<span class="badge badge-gap">Youth / Resource Gap</span>` : ""}
+              </div>
+            </div>
+            <div class="metrics-strip">
+              <div class="metric-pill">Youth Count <span class="metric-val">${escapeHtml(ev.safeYouth.label)}</span></div>
+              <div class="metric-pill">Resources <span class="metric-val">${ev.nearbyResources.length}</span></div>
+              <div class="metric-pill">Reach <span class="metric-val">${ev.hasReach ? "Recorded" : "None"}</span></div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;">${typePills}</div>
+            <button type="button" class="btn-primary btn-sm"
+              onclick="startPartnershipFromGap('${ev.locality.id}', '${escapeHtml(gapOppFilter === "All" ? ev.firstMissingType : gapOppFilter)}')">
+              Record Partnership Follow-Up for This Locality →
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function startPartnershipFromGap(localityId, oppType) {
+      cancelPartnerEdit();
+      document.getElementById("pLocality").value = localityId;
+      document.getElementById("pOppType").value = oppType;
+      document.getElementById("pOpportunity").value = `Simulated ${oppType} outreach for ${getLocality(localityId).name.split("—")[0].trim()}`;
+      goStep("partners");
+    }
+
+    /* ---------------- STEP 6: PARTNERSHIP FOLLOW-UP ---------------- */
+    async function savePartnership() {
+      const editId = document.getElementById("pEditId").value;
+      const rawOrg = document.getElementById("pOrg").value.trim();
+      const localityId = document.getElementById("pLocality").value;
+      const opportunityType = document.getElementById("pOppType").value;
+      const opportunity = document.getElementById("pOpportunity").value.trim();
+      const status = document.getElementById("pStatus").value;
+      const reminderDate = document.getElementById("pReminderDate").value;
+      const reminderNote = document.getElementById("pReminderNote").value.trim();
+
+      if (!rawOrg || !opportunity) {
+        alert("Please enter Organisation and Opportunity Offered.");
+        return;
+      }
+
+      const org = rawOrg.toUpperCase().includes("SIMULATED") ? rawOrg : `[SIMULATED] ${rawOrg}`;
+      const syncStatus = isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)";
+
+      if (editId) {
+        const idx = appState.partnerships.findIndex(p => p.id === editId);
+        if (idx >= 0) {
+          appState.partnerships[idx] = {
+            ...appState.partnerships[idx],
+            organisation: org, localityId, opportunityType, opportunity, status,
+            reminderDate, reminderNote: reminderNote || "Reminder note not set", syncStatus
+          };
+        }
+      } else {
+        appState.partnerships.unshift({
+          id: "part-" + Date.now(),
+          organisation: org, localityId, opportunityType, opportunity, status,
+          reminderDate, reminderNote: reminderNote || "Reminder note not set", syncStatus
+        });
+      }
+
+      cancelPartnerEdit();
+      await saveData();
+      renderAll();
+    }
+
+    function editPartnership(id) {
+      const p = appState.partnerships.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("pEditId").value = p.id;
+      document.getElementById("partnerFormTitle").textContent = "Step 6: Update Partnership Follow-Up";
+      document.getElementById("editingPartnerName").textContent = p.organisation;
+      document.getElementById("editingPartnerBanner").classList.remove("hidden");
+
+      document.getElementById("pOrg").value = p.organisation;
+      document.getElementById("pLocality").value = p.localityId;
+      document.getElementById("pOppType").value = p.opportunityType || appState.resourceTypes[0];
+      document.getElementById("pOpportunity").value = p.opportunity;
+      document.getElementById("pStatus").value = p.status;
+      document.getElementById("pReminderDate").value = p.reminderDate || "";
+      document.getElementById("pReminderNote").value = p.reminderNote || "";
+    }
+
+    function cancelPartnerEdit() {
+      document.getElementById("pEditId").value = "";
+      document.getElementById("partnerFormTitle").textContent = "Step 6: Record Partnership Follow-Up";
+      document.getElementById("editingPartnerBanner").classList.add("hidden");
+      document.getElementById("pOrg").value = "";
+      document.getElementById("pOpportunity").value = "";
+      document.getElementById("pStatus").value = "identified";
+      document.getElementById("pReminderDate").value = "";
+      document.getElementById("pReminderNote").value = "";
+    }
+
+    async function quickChangeStage(id, stage) {
+      const p = appState.partnerships.find(x => x.id === id);
+      if (!p) return;
+      p.status = stage;
+      p.syncStatus = isOnlineNow() ? "Waiting to sync" : "Saved locally (Pending sync)";
+      await saveData();
+      renderAll();
+    }
+
+    function renderPartnershipsStep() {
+      document.getElementById("partnerCountLabel").textContent = appState.partnerships.length;
+      document.getElementById("partnershipListContainer").innerHTML = appState.partnerships.map(p => {
+        const stCls = "st-" + p.status.replace(/\s+/g, "-");
+        return `
+          <div class="item-card">
+            <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+              <strong>${escapeHtml(p.organisation)}</strong>
+              <div>
+                <span class="badge ${stCls}">${escapeHtml(STAGE_LABELS[p.status])}</span>
+                <span class="badge ${p.syncStatus === "Synced" ? "badge-ok" : "badge-local"}">${escapeHtml(p.syncStatus)}</span>
+              </div>
+            </div>
+            <div class="helper-text" style="color:var(--text);">
+              ${escapeHtml(getLocality(p.localityId).name)} • <span class="badge badge-type">${escapeHtml(p.opportunityType)}</span><br/>
+              <strong>Offer:</strong> ${escapeHtml(p.opportunity)}
+            </div>
+            <div class="stage-bar">
+              ${STAGES.map(st => `<button type="button" class="stage-btn ${p.status === st ? "active" : ""}" onclick="quickChangeStage('${p.id}', '${st}')">${STAGE_LABELS[st]}</button>`).join("")}
+            </div>
+            <div class="helper-text" style="color:var(--text);">
+              <strong>Reminder:</strong> ${p.reminderDate ? escapeHtml(p.reminderDate) : "No date set"} — ${escapeHtml(p.reminderNote)}
+            </div>
+            <button type="button" class="btn-secondary btn-xs" style="margin-top:6px;" onclick="editPartnership('${p.id}')">Edit Follow-Up</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* ---------------- POPULATE & MASTER RENDER ---------------- */
+    function populateSelects() {
+      const locHtml = appState.localities.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join("");
+      ["centreLocSelect", "resLocality", "ycLocality", "pLocality"].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = locHtml;
+        if (prev && appState.localities.some(l => l.id === prev)) el.value = prev;
+      });
+      document.getElementById("centreLocSelect").value = appState.centre.localityId;
+
+      const typeHtml = appState.resourceTypes.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      ["resType", "pOppType"].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = typeHtml;
+        if (prev && appState.resourceTypes.includes(prev)) el.value = prev;
+      });
+
+      const editSel = document.getElementById("resSelectToEdit");
+      const prevEdit = editSel.value;
+      editSel.innerHTML = `<option value="">-- Create New Simulated Resource --</option>` +
+        appState.resources.map(r => `<option value="${r.id}">${escapeHtml(r.name)} (${escapeHtml(r.type)})</option>`).join("");
+      editSel.value = prevEdit;
+    }
+
+    function renderAll() {
+      if (!appState.session?.role) return;
+
+      const t = appState.gapRule.privacyThreshold;
+      document.getElementById("youthTabThreshold").textContent = t;
+      document.getElementById("youthTabThreshold2").textContent = t;
+      document.getElementById("privacyThresholdInput").value = t;
+
+      // Populate Centre Team Read-Only view
+      document.getElementById("roCentreName").textContent = appState.centre.name;
+      document.getElementById("roCentreArea").textContent = getLocality(appState.centre.localityId).name;
+      document.getElementById("roCentreRadius").textContent = Number(appState.centre.radiusKm).toFixed(1);
+
+      // Populate Admin Centre Setup inputs
+      document.getElementById("centreNameInput").value = appState.centre.name;
+      document.getElementById("centreRadiusRange").value = appState.centre.radiusKm;
+      document.getElementById("centreRadiusVal").textContent = Number(appState.centre.radiusKm).toFixed(1);
+
+      document.getElementById("headerSummary").textContent =
+        `${appState.centre.name} • Radius: ${Number(appState.centre.radiusKm).toFixed(1)} km • Min Youth Threshold: ${t}`;
+
+      populateSelects();
+      renderConnectivityBar();
+      renderRolePermissionsSummary();
+      renderResourcesStep();
+      renderYouthEntries();
+      renderGapsStep();
+      renderPartnershipsStep();
+    }
+
+    document.getElementById("centreRadiusRange").addEventListener("input", async (e) => {
+      if (!isAdmin()) return;
+      appState.centre.radiusKm = parseFloat(e.target.value);
+      await saveData();
+      renderAll();
+    });
+
+    window.addEventListener("online", renderConnectivityBar);
+    window.addEventListener("offline", () => { renderConnectivityBar(); if (currentStep === "resources") renderResourcesMap(); });
+
+    (async function init() {
+      await loadData();
+      renderAuthGate();
+    })();
+  </script>
+</body>
+</html>
